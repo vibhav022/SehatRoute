@@ -64,6 +64,18 @@ PostgreSQL (001–008)        Private File Storage           Gemini 3.5 Flash
 - **Offline ML Model (`server/src/ml/model_card.json`)**: Trained on `4,000` **synthetic** episodes calibrated to CGHS Oct 2025 multipliers (`MAE = ₹5,922.61`, `RMSE = ₹15,481.38`, `R² (log) = 0.9877`, `80% coverage = 78.5%`, `Median Rel. Error = 13.23%`).
 - **Demo Records**: Indore pilot facilities (`8`), Bhopal draft expansion facilities (`2`), doctors (`10`), NGO placeholders (`2`), and blood bank placeholders (`3`) are clearly labeled `DEMO SAMPLE` (`is_demo_synthetic = true`).
 
+### External Data Readiness & Integration Status
+
+| Source / Registry | Current Status in SehatRoute | Access / Integration Requirement |
+| :--- | :--- | :--- |
+| **OpenStreetMap / Nominatim** | **Live** (tile rendering in Leaflet + geocoding via `/api/facilities/geocode` with 24h cache) | Public OSM tile & Nominatim usage policy (`User-Agent` header, no bulk scraping) |
+| **Google Gemini API (`@google/genai`)** | **Live when `GEMINI_API_KEY` is set** (consent-gated; falls back cleanly when unset) | Server-side `GEMINI_API_KEY` + explicit `ai_processing` user consent |
+| **ABDM HFR (Health Facility Registry)** | **Locally maintained placeholder IDs** (`DEMO-HFR-*`) | Requires ABDM Sandbox/Production client credentials & HFR API onboarding |
+| **NMC / NMR (National Medical Register)** | **Locally maintained verification metadata** (`nmr_pending` / `provider_confirmed`) | Requires authorized NMC/ABDM Healthcare Professionals Registry (HPR) API access |
+| **AB PM-JAY (NHA)** | **Locally maintained deterministic rules & empanelment flags** | Official beneficiary verification at `beneficiary.nha.gov.in`; live API requires NHA partner authorization |
+| **CGHS Oct 2025 Benchmarks** | **Locally maintained verified rate table** (11 CGHS-coded services + 8 `historical_research` non-CGHS reference estimates) | Published MoHFW Office Memorandum; no public REST API |
+| **eRaktKosh (Blood Stock)** | **Direct external link** (`stockAvailability.cnt`) + local directory placeholders | Official live stock requires viewing eRaktKosh directly or authorized eRaktKosh API onboarding |
+
 ---
 
 ## 4. Medical Safety & Privacy Disclaimers
@@ -88,7 +100,10 @@ npm --prefix client install
 # 3. Run migrations & idempotent seeds (Phases 1–8)
 npm run db:setup
 
-# 4. Start backend & frontend (in two terminals)
+# 4. Run automated unit & API integration tests
+npm test
+
+# 5. Start backend & frontend (in two terminals)
 npm run dev:server
 npm run dev:client
 ```

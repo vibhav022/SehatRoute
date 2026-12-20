@@ -101,27 +101,29 @@ export function LoginPage() {
         </div>
       </div>
 
-      {/* Subtle Demo Login Hints */}
-      <div className="rounded-xl border border-slate-200 bg-white/80 p-4 space-y-2.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Hackathon Demo Accounts (Click to Fill)
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {DEMO_HINTS.map((hint) => (
-            <button
-              key={hint.email}
-              type="button"
-              onClick={() => {
-                setEmail(hint.email);
-                setPassword(hint.pass);
-              }}
-              className="rounded-lg border border-slate-200 bg-canvas px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-500 hover:text-teal-800 transition-colors"
-            >
-              {hint.label}
-            </button>
-          ))}
+      {/* Subtle Demo Login Hints (Development Only) */}
+      {import.meta.env.DEV && (
+        <div className="rounded-xl border border-slate-200 bg-white/80 p-4 space-y-2.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Hackathon Demo Accounts (Click to Fill)
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {DEMO_HINTS.map((hint) => (
+              <button
+                key={hint.email}
+                type="button"
+                onClick={() => {
+                  setEmail(hint.email);
+                  setPassword(hint.pass);
+                }}
+                className="rounded-lg border border-slate-200 bg-canvas px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-500 hover:text-teal-800 transition-colors"
+              >
+                {hint.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

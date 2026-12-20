@@ -8,3 +8,180 @@
     color: #0F172A;
   }
 }
+
+/* Scoped Static Dark Healthcare Design System */
+.sr-dark-theme {
+  --sr-bg: #07110B;
+  --sr-bg-deep: #050D08;
+  --sr-bg-secondary: #101A12;
+  --sr-card: #15231A;
+  --sr-accent: #D5F64A;
+  --sr-bright-green: #79ED68;
+  --sr-text-primary: #F5F5ED;
+  --sr-text-secondary: #A3ACA5;
+  --sr-border: #344735;
+  --sr-border-glow: #708A38;
+  background-color: var(--sr-bg);
+  color: var(--sr-text-primary);
+}
+
+.sr-glass-card {
+  background: linear-gradient(155deg, rgba(21, 35, 26, 0.9), rgba(7, 17, 11, 0.85));
+  border: 1px solid #344735;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.sr-glass-card-hover:hover {
+  border-color: #708A38;
+}
+
+.sr-ambient-radial {
+  background: radial-gradient(
+    ellipse 60% 48% at 50% 0%,
+    rgba(121, 237, 104, 0.1) 0%,
+    rgba(7, 17, 11, 0) 72%
+  );
+}
+
+/* Scoped Phase 3 Patient Portal Theme (#08110C / #111D15 / #B9D66B) */
+.sr-portal-theme {
+  background-color: #08110C;
+  color: #F0F2E9;
+}
+
+.sr-portal-theme .bg-white {
+  background-color: #111D15 !important;
+  color: #F0F2E9;
+}
+
+.sr-portal-theme .bg-canvas,
+.sr-portal-theme .bg-slate-50,
+.sr-portal-theme .bg-slate-100 {
+  background-color: #142119 !important;
+}
+
+.sr-portal-theme .border-slate-200,
+.sr-portal-theme .border-slate-100,
+.sr-portal-theme .border-slate-300 {
+  border-color: #29392D !important;
+}
+
+.sr-portal-theme .text-slate-900,
+.sr-portal-theme .text-slate-800 {
+  color: #F0F2E9 !important;
+}
+
+.sr-portal-theme .text-slate-700,
+.sr-portal-theme .text-slate-600 {
+  color: #A7B0A5 !important;
+}
+
+.sr-portal-theme .text-slate-500,
+.sr-portal-theme .text-slate-400 {
+  color: #7E897F !important;
+}
+
+.sr-portal-theme input:not([type='checkbox']):not([type='radio']),
+.sr-portal-theme select,
+.sr-portal-theme textarea {
+  background-color: #0A1510 !important;
+  color: #F0F2E9 !important;
+  border-color: #29392D !important;
+}
+
+.sr-portal-theme input::placeholder,
+.sr-portal-theme textarea::placeholder {
+  color: #7E897F !important;
+}
+
+.sr-portal-theme .bg-teal-600 {
+  background-color: #B9D66B !important;
+  color: #08110C !important;
+}
+
+.sr-portal-theme .bg-teal-50 {
+  background-color: #17261B !important;
+}
+
+.sr-portal-theme .text-teal-700,
+.sr-portal-theme .text-teal-800 {
+  color: #B9D66B !important;
+}
+
+.sr-portal-theme .border-teal-200,
+.sr-portal-theme .border-teal-500 {
+  border-color: #29392D !important;
+}
+
+/* Scoped Phase 4 Admin Portal Theme (#0B130E / #162119 / #AFCB76) */
+.sr-admin-theme {
+  background-color: #0B130E;
+  color: #E9EFE8;
+}
+
+.sr-admin-theme .bg-white {
+  background-color: #162119 !important;
+  color: #E9EFE8;
+}
+
+.sr-admin-theme .bg-canvas,
+.sr-admin-theme .bg-slate-50,
+.sr-admin-theme .bg-slate-100 {
+  background-color: #1A281D !important;
+}
+
+.sr-admin-theme .border-slate-200,
+.sr-admin-theme .border-slate-100,
+.sr-admin-theme .border-slate-300 {
+  border-color: #2B3A2E !important;
+}
+
+.sr-admin-theme .text-slate-900,
+.sr-admin-theme .text-slate-800 {
+  color: #E9EFE8 !important;
+}
+
+.sr-admin-theme .text-slate-700,
+.sr-admin-theme .text-slate-600 {
+  color: #9BA99C !important;
+}
+
+.sr-admin-theme .text-slate-500,
+.sr-admin-theme .text-slate-400 {
+  color: #7C897D !important;
+}
+
+.sr-admin-theme input:not([type='checkbox']):not([type='radio']),
+.sr-admin-theme select,
+.sr-admin-theme textarea {
+  background-color: #101A13 !important;
+  color: #E9EFE8 !important;
+  border-color: #2B3A2E !important;
+}
+
+.sr-admin-theme input::placeholder,
+.sr-admin-theme textarea::placeholder {
+  color: #7C897D !important;
+}
+
+.sr-admin-theme .bg-teal-600 {
+  background-color: #AFCB76 !important;
+  color: #0B130E !important;
+}
+
+.sr-admin-theme .bg-teal-50 {
+  background-color: #1A281D !important;
+}
+
+.sr-admin-theme .text-teal-700,
+.sr-admin-theme .text-teal-800 {
+  color: #AFCB76 !important;
+}
+
+.sr-admin-theme .border-teal-200,
+.sr-admin-theme .border-teal-500 {
+  border-color: #2B3A2E !important;
+}
+
+

@@ -5,22 +5,47 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLocationContext } from '../../contexts/LocationContext';
 import { useI18n } from '../../i18n/I18nContext';
 
-export function LanguageToggle() {
+export function LanguageToggle({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
   const { language, toggleLanguage, t } = useI18n();
+  const isDark = variant === 'dark';
 
   return (
     <button
       type="button"
       onClick={toggleLanguage}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+        isDark
+          ? 'border-[rgba(190,255,205,0.18)] bg-showcase-card/80 text-showcase-textPrimary hover:border-showcase-accent/40'
+          : 'rounded-lg border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      }`}
       aria-label="Switch language"
     >
-      <Globe className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
-      <span className={language === 'en' ? 'text-teal-700' : 'text-slate-400'}>
+      <Globe className={`w-3.5 h-3.5 ${isDark ? 'text-showcase-accent' : 'text-teal-600'}`} aria-hidden="true" />
+      <span
+        className={
+          language === 'en'
+            ? isDark
+              ? 'text-showcase-accent'
+              : 'text-teal-700'
+            : isDark
+            ? 'text-showcase-textSecondary/60'
+            : 'text-slate-400'
+        }
+      >
         {t.languageToggle.en}
       </span>
-      <span className="text-slate-300">|</span>
-      <span className={language === 'hi' ? 'text-teal-700' : 'text-slate-400'}>
+      <span className={isDark ? 'text-showcase-textSecondary/40' : 'text-slate-300'}>|</span>
+      <span
+        className={
+          language === 'hi'
+            ? isDark
+              ? 'text-showcase-accent'
+              : 'text-teal-700'
+            : isDark
+            ? 'text-showcase-textSecondary/60'
+            : 'text-slate-400'
+        }
+      >
         {t.languageToggle.hi}
       </span>
     </button>

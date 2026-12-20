@@ -40,6 +40,6 @@ ALTER TABLE documents
 ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_ai_mode_check;
 ALTER TABLE documents
   ADD CONSTRAINT documents_ai_mode_check
-  CHECK (ai_mode IN ('gemini', 'fallback', 'demo_preset'));
+  CHECK (ai_mode IN ('gemini', 'fallback', 'manual_required', 'demo_preset'));
 
 CREATE INDEX IF NOT EXISTS idx_documents_user_created ON documents(user_id, created_at DESC);

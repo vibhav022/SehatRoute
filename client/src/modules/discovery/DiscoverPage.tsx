@@ -76,6 +76,7 @@ interface DoctorResult {
   facility_id: string | null;
   facility_name: string | null;
   facility_city: string | null;
+  distanceKm?: number | null;
 }
 
 const PRESETS = [
@@ -105,6 +106,7 @@ export function DiscoverPage() {
   const [pmjay, setPmjay] = useState(false);
   const [emergency, setEmergency] = useState(searchParams.get('emergency') === 'true');
   const [includePending, setIncludePending] = useState(false);
+  const [includeDemo, setIncludeDemo] = useState(false);
   const [sortBy, setSortBy] = useState<'match' | 'distance' | 'price_low' | 'evidence'>('match');
 
   // Objective Weights
@@ -187,11 +189,13 @@ export function DiscoverPage() {
           params.set('lng', String(loc.lng));
         }
         if (maxDistanceKm) params.set('maxDistanceKm', maxDistanceKm);
+        if (includeDemo) params.set('includeDemo', 'true');
         if (budgetMaxInr) params.set('budgetMaxInr', budgetMaxInr);
         if (accreditation) params.set('accreditation', accreditation);
         if (pmjay) params.set('pmjay', 'true');
         if (emergency) params.set('emergency', 'true');
         if (includePending) params.set('includePending', 'true');
+        if (includeDemo) params.set('includeDemo', 'true');
         params.set('weightService', String(weights.s));
         params.set('weightPrice', String(weights.p));
         params.set('weightDistance', String(weights.d));
@@ -206,6 +210,13 @@ export function DiscoverPage() {
         const params = new URLSearchParams();
         if (q.trim()) params.set('q', q.trim());
         if (specialty) params.set('specialty', specialty);
+        if (loc.lat !== null && loc.lng !== null) {
+          params.set('lat', String(loc.lat));
+          params.set('lng', String(loc.lng));
+          if (sortBy === 'distance') params.set('sortBy', 'distance');
+        }
+        if (maxDistanceKm) params.set('maxDistanceKm', maxDistanceKm);
+        if (includeDemo) params.set('includeDemo', 'true');
         const res = await apiFetch<{ doctors: DoctorResult[] }>(
           `/api/doctors/search?${params.toString()}`
         );
@@ -232,6 +243,7 @@ export function DiscoverPage() {
     pmjay,
     emergency,
     includePending,
+    includeDemo,
     weights,
     sortBy,
   ]);
@@ -458,6 +470,14 @@ export function DiscoverPage() {
                     onChange={(e) => setIncludePending(e.target.checked)}
                   />
                   <span>Include Pending/Unverified</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeDemo}
+                    onChange={(e) => setIncludeDemo(e.target.checked)}
+                  />
+                  <span>Include Demo Samples</span>
                 </label>
               </div>
               {emergency && (
@@ -756,6 +776,9 @@ export function DiscoverPage() {
                 <p className="text-xs text-slate-500">
                   Reg: <strong>{d.registration_no}</strong> ({d.state_medical_council}) • Evidence:{' '}
                   {d.specialty_evidence || 'unverified'}
+                  {d.distanceKm !== null && d.distanceKm !== undefined
+                    ? ` • ${d.distanceKm} km away`
+                    : ''}
                 </p>
                 {d.facility_id && (
                   <Link

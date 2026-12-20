@@ -14,6 +14,7 @@ import { AdminBloodReviewsPage } from './modules/admin/AdminBloodReviewsPage';
 import { AdminFacilitiesPage } from './modules/admin/AdminFacilitiesPage';
 import { AdminOverviewPage } from './modules/admin/AdminOverviewPage';
 import { AdminPricesPage } from './modules/admin/AdminPricesPage';
+import { AdminSettingsPage } from './modules/admin/AdminSettingsPage';
 import { AssistancePage } from './modules/assistance/AssistancePage';
 import { BloodConnectPage } from './modules/blood/BloodConnectPage';
 import { DoctorConnectPage } from './modules/consults/DoctorConnectPage';
@@ -30,7 +31,11 @@ import { ProviderOverviewPage } from './modules/provider/ProviderOverviewPage';
 import { ProviderProfilePage } from './modules/provider/ProviderProfilePage';
 import { ProviderQuotesPage } from './modules/provider/ProviderQuotesPage';
 import { MedicalVaultPage } from './modules/vault/MedicalVaultPage';
-import { LoginPage, RegisterPage } from './pages/public/AuthShellPages';
+import { AuthLayout } from './layouts/AuthLayout';
+import { DashboardPage } from './pages/app/DashboardPage';
+import { SettingsPage } from './pages/app/SettingsPage';
+import { LoginPage } from './pages/public/LoginPage';
+import { RegisterPage } from './pages/public/RegisterPage';
 import { LandingPage } from './pages/public/LandingPage';
 
 export function App() {
@@ -44,14 +49,19 @@ export function App() {
                 {/* Public Routes */}
                 <Route element={<PublicLayout />}>
                   <Route path="/" element={<LandingPage />} />
+                  <Route path="/privacy-consent" element={<PrivacyConsentPage />} />
+                </Route>
+
+                {/* Isolated Cinematic Authentication Routes */}
+                <Route element={<AuthLayout />}>
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
-                  <Route path="/privacy-consent" element={<PrivacyConsentPage />} />
                 </Route>
 
                 {/* Patient Portal Routes */}
                 <Route path="/app" element={<PatientLayout />}>
-                  <Route index element={<CopilotPage />} />
+                  <Route index element={<DashboardPage />} />
+                  <Route path="copilot" element={<CopilotPage />} />
                   <Route path="discover" element={<DiscoverPage />} />
                   <Route path="providers/:id" element={<PatientProviderDetailPage />} />
                   <Route path="costs" element={<CostsPage />} />
@@ -61,6 +71,7 @@ export function App() {
                   <Route path="vault" element={<MedicalVaultPage />} />
                   <Route path="family" element={<FamilyCarePage />} />
                   <Route path="blood" element={<BloodConnectPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
                 </Route>
 
                 {/* Provider Portal Routes (Protected: provider role) */}
@@ -94,6 +105,7 @@ export function App() {
                   <Route path="assistance" element={<AdminAssistancePage />} />
                   <Route path="blood-reviews" element={<AdminBloodReviewsPage />} />
                   <Route path="audit" element={<AdminAuditPage />} />
+                  <Route path="settings" element={<AdminSettingsPage />} />
                 </Route>
 
                 {/* Fallback */}

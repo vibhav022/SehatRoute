@@ -18,7 +18,11 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    const fallback =
+      res.status === 500
+        ? 'Backend server unavailable or returned 500 — ensure the API server on port 4000 is running.'
+        : `Request failed (${res.status})`;
+    throw new ApiError(data.error || fallback, res.status);
   }
   return data as T;
 }

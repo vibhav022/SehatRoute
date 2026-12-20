@@ -31,7 +31,7 @@ export function ProviderLayout() {
         <div className="px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2 font-bold text-slate-900">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-showcase-bg text-showcase-accent shadow-sm">
                 <HeartPulse className="w-4 h-4" />
               </span>
               <span className="text-base hidden sm:inline">{t.brand}</span>
@@ -68,7 +68,7 @@ export function ProviderLayout() {
       </header>
 
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
-        <aside className="hidden md:flex md:w-64 md:flex-col border-r border-slate-200 bg-white px-3 py-5 gap-1 shrink-0">
+        <aside className="hidden md:flex md:w-64 md:flex-col border-r border-[rgba(190,255,205,0.12)] bg-showcase-bgSecondary px-3 py-5 gap-1 shrink-0">
           {links.map((item) => {
             const Icon = item.icon;
             return (
@@ -79,8 +79,8 @@ export function ProviderLayout() {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-teal-50 text-teal-800 border border-teal-200/70'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-showcase-accent/15 text-showcase-accent border border-showcase-accent/30'
+                      : 'text-showcase-textSecondary hover:bg-white/5 hover:text-showcase-textPrimary'
                   }`
                 }
               >

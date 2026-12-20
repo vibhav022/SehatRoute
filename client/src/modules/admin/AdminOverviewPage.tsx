@@ -1,6 +1,19 @@
-import { AlertTriangle, ArrowRight, BadgeCheck, Clock, IndianRupee, ScrollText } from 'lucide-react';
+import { BadgeCheck, Clock, IndianRupee, ScrollText } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { AdminMetricCard } from '../../components/admin/AdminMetricCard';
+import { AdminQuickActionsGrid } from '../../components/admin/AdminQuickActionsGrid';
+import { AdminWelcomeBanner } from '../../components/admin/AdminWelcomeBanner';
+import {
+  PlatformOverviewChart,
+  type AuditLogRow,
+} from '../../components/admin/PlatformOverviewChart';
+import { RecentActivities } from '../../components/admin/RecentActivities';
+import {
+  VerificationQueue,
+  type VerificationQueueItem,
+} from '../../components/admin/VerificationQueue';
+import { useAuth } from '../../contexts/AuthContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { apiFetch } from '../../lib/api';
 
 interface AdminOverview {
@@ -15,132 +28,166 @@ interface AdminOverview {
   audit_events_count: number;
 }
 
+interface PendingFacilityRow {
+  id: string;
+  name: string;
+  facility_type: string;
+  created_at: string;
+}
+
+interface PendingPriceRow {
+  id: string;
+  service_name?: string;
+  facility_name?: string | null;
+  created_at: string;
+}
+
 export function AdminOverviewPage() {
-  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const { t } = useI18n();
+  const { user } = useAuth();
+
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
+  const [queueItems, setQueueItems] = useState<VerificationQueueItem[]>([]);
 
   useEffect(() => {
-    apiFetch<{ overview: AdminOverview }>('/api/admin/overview')
-      .then((res) => setOverview(res.overview))
-      .catch((err: Error) => setError(err.message));
+    let active = true;
+    setLoading(true);
+
+    Promise.allSettled([
+      apiFetch<{ overview: AdminOverview }>('/api/admin/overview'),
+      apiFetch<{ auditLogs: AuditLogRow[] }>('/api/admin/audit-logs?limit=100'),
+      apiFetch<{ facilities: PendingFacilityRow[] }>('/api/admin/facilities?status=pending'),
+      apiFetch<{ prices: PendingPriceRow[] }>('/api/admin/prices?status=pending'),
+    ])
+      .then(([overviewRes, auditRes, facRes, priceRes]) => {
+        if (!active) return;
+
+        if (overviewRes.status === 'fulfilled') {
+          setOverview(overviewRes.value.overview);
+          setError(null);
+        } else {
+          setError(overviewRes.reason instanceof Error ? overviewRes.reason.message : 'Unable to load overview');
+        }
+
+        if (auditRes.status === 'fulfilled') {
+          setAuditLogs(auditRes.value.auditLogs ?? []);
+        }
+
+        const pendingItems: VerificationQueueItem[] = [];
+        if (facRes.status === 'fulfilled') {
+          for (const f of facRes.value.facilities ?? []) {
+            pendingItems.push({
+              id: f.id,
+              name: f.name,
+              typeLabel: f.facility_type,
+              createdAt: f.created_at,
+              to: '/admin/facilities',
+              kind: 'facility',
+            });
+          }
+        }
+        if (priceRes.status === 'fulfilled') {
+          for (const p of priceRes.value.prices ?? []) {
+            pendingItems.push({
+              id: p.id,
+              name: p.service_name || p.facility_name || 'Price Observation',
+              typeLabel: 'Price Moderation',
+              createdAt: p.created_at,
+              to: '/admin/prices',
+              kind: 'price',
+            });
+          }
+        }
+
+        pendingItems.sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setQueueItems(pendingItems);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (error) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      <div className="rounded-2xl border border-red-500/40 bg-red-950/50 p-4 text-sm text-red-200">
         {error}
       </div>
     );
   }
 
-  if (!overview) {
-    return <div className="text-sm text-slate-500">Loading admin overview...</div>;
-  }
-
-  const kpis = [
-    {
-      label: 'Verified Facilities',
-      value: overview.verified_facilities,
-      icon: BadgeCheck,
-      tone: 'text-teal-700 bg-teal-50 border-teal-200',
-      to: '/admin/facilities',
-    },
-    {
-      label: 'Pending Facilities & Doctors',
-      value: overview.pending_facilities + overview.pending_doctors,
-      icon: Clock,
-      tone: 'text-amber-800 bg-amber-50 border-amber-200',
-      to: '/admin/facilities',
-    },
-    {
-      label: 'Pending / Outdated Prices',
-      value: overview.pending_prices + overview.outdated_prices,
-      icon: AlertTriangle,
-      tone: 'text-orange-800 bg-orange-50 border-orange-200',
-      to: '/admin/prices',
-    },
-    {
-      label: 'Approved Price & CGHS Rows',
-      value: overview.approved_prices,
-      icon: IndianRupee,
-      tone: 'text-sky-800 bg-sky-50 border-sky-200',
-      to: '/admin/prices',
-    },
-  ];
+  const totalPending =
+    (overview?.pending_facilities ?? 0) +
+    (overview?.pending_doctors ?? 0) +
+    (overview?.pending_prices ?? 0);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Admin Verification Console</h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Monitor data freshness, moderate price truth, and verify facilities & doctors.
-        </p>
-      </div>
+      {/* Section 01: Welcome Banner */}
+      <AdminWelcomeBanner adminName={user?.name} />
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((k) => {
-          const Icon = k.icon;
-          return (
-            <Link
-              key={k.label}
-              to={k.to}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-teal-500 transition-colors space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className={`inline-flex rounded-lg border p-2 ${k.tone}`}>
-                  <Icon className="w-4 h-4" />
-                </span>
-                <ArrowRight className="w-4 h-4 text-slate-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-slate-900">{k.value}</p>
-                <p className="text-xs font-medium text-slate-600 mt-0.5">{k.label}</p>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-
-      <div className="grid md:grid-cols-3 gap-4">
-        <Link
+      {/* Section 02: 4 Platform KPI Cards */}
+      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <AdminMetricCard
+          icon={BadgeCheck}
+          label={t.adminPortal.kpis.verifiedFacilities}
+          value={overview?.verified_facilities ?? 0}
+          loading={loading}
           to="/admin/facilities"
-          className="rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-500 flex items-center justify-between"
-        >
-          <div>
-            <p className="text-sm font-semibold text-slate-900">Review Pending Facilities & Doctors</p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {overview.pending_facilities} facilities • {overview.pending_doctors} doctors waiting
-            </p>
-          </div>
-          <ArrowRight className="w-4 h-4 text-teal-700" />
-        </Link>
-
-        <Link
+        />
+        <AdminMetricCard
+          icon={Clock}
+          label={t.adminPortal.kpis.pendingReviews}
+          value={totalPending}
+          loading={loading}
+          to="/admin/facilities"
+        />
+        <AdminMetricCard
+          icon={IndianRupee}
+          label={t.adminPortal.kpis.approvedPrices}
+          value={overview?.approved_prices ?? 0}
+          loading={loading}
           to="/admin/prices"
-          className="rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-500 flex items-center justify-between"
-        >
-          <div>
-            <p className="text-sm font-semibold text-slate-900">Moderate Price Observations</p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {overview.pending_prices} pending • {overview.outdated_prices} outdated •{' '}
-              {overview.services_count} services
-            </p>
-          </div>
-          <ArrowRight className="w-4 h-4 text-teal-700" />
-        </Link>
-
-        <Link
+        />
+        <AdminMetricCard
+          icon={ScrollText}
+          label={t.adminPortal.kpis.auditEvents}
+          value={overview?.audit_events_count ?? 0}
+          loading={loading}
           to="/admin/audit"
-          className="rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-500 flex items-center justify-between"
-        >
-          <div>
-            <p className="text-sm font-semibold text-slate-900">Inspect Platform Audit Logs</p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {overview.audit_events_count} recorded governance events
-            </p>
-          </div>
-          <ScrollText className="w-4 h-4 text-teal-700" />
-        </Link>
+        />
+      </div>
+
+      {/* Section 03 & 04: Platform Overview Analytics + Recent Activities */}
+      <div className="grid lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7">
+          <PlatformOverviewChart auditLogs={auditLogs} loading={loading} />
+        </div>
+        <div className="lg:col-span-5">
+          <RecentActivities logs={auditLogs} loading={loading} />
+        </div>
+      </div>
+
+      {/* Section 05 & 06: Verification Queue + Quick Actions */}
+      <div className="grid lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7">
+          <VerificationQueue
+            items={queueItems}
+            totalPendingCount={totalPending}
+            loading={loading}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <AdminQuickActionsGrid />
+        </div>
       </div>
     </div>
   );

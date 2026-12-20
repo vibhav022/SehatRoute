@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getNppaAdviceTextClass } from './nppaDisplay';
 import {
   Bar,
   BarChart,
@@ -34,27 +35,37 @@ type DocMode = 'hospital_estimate' | 'prescription' | 'lab_report';
 
 interface BillItem {
   id: string;
-  description: string;
-  category: string;
-  quantity: number;
-  unitAmountInr: number;
-  totalAmountInr: number;
+  description: string | null;
+  category?: string | null;
+  quantity: number | null;
+  unitAmountInr: number | null;
+  totalAmountInr: number | null;
+  entrySource?: 'ai_ocr' | 'manual_entry' | 'user_corrected';
+  missingFields?: string[];
 }
 
 interface RxItem {
   id: string;
-  itemType: 'test' | 'procedure' | 'medicine' | 'followup';
-  name: string;
-  notes: string;
+  itemType: 'test' | 'procedure' | 'medicine' | 'followup' | 'unknown';
+  name: string | null;
+  strength?: string | null;
+  dosage?: string | null;
+  frequency?: string | null;
+  duration?: string | null;
+  notes?: string | null;
+  entrySource?: 'ai_ocr' | 'manual_entry' | 'user_corrected';
+  missingFields?: string[];
 }
 
 interface LabItem {
   id: string;
-  testName: string;
-  observedValue: string;
-  unit: string;
-  refRange: string;
+  testName: string | null;
+  observedValue: string | null;
+  unit: string | null;
+  refRange: string | null;
   flag: 'normal' | 'low' | 'high' | 'unknown';
+  entrySource?: 'ai_ocr' | 'manual_entry' | 'user_corrected';
+  missingFields?: string[];
 }
 
 interface DocumentRecord {
@@ -82,6 +93,12 @@ export function DocumentsPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aiConsentDocId, setAiConsentDocId] = useState<string | null>(null);
+  const [consentsByPurpose, setConsentsByPurpose] = useState<Record<string, boolean>>({});
+  const [consentBusy, setConsentBusy] = useState(false);
+
+  const requiredAiPurpose = mode === 'hospital_estimate' ? 'document_ocr' : 'document_analysis';
+  const hasRequiredAiConsent = consentsByPurpose[requiredAiPurpose] === true;
 
   // Editable Step 2 state
   const [billItems, setBillItems] = useState<BillItem[]>([]);
@@ -99,12 +116,36 @@ export function DocumentsPage() {
   const loadSavedDocs = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
-      const res = await apiFetch<{ documents: DocumentRecord[] }>('/api/documents');
-      setSavedDocs(res.documents);
+      const [docsRes, consentsRes] = await Promise.all([
+        apiFetch<{ documents: DocumentRecord[] }>('/api/documents'),
+        apiFetch<{ consents: Array<{ purpose: string; granted: boolean }> }>('/api/privacy/consents'),
+      ]);
+      setSavedDocs(docsRes.documents);
+      const map: Record<string, boolean> = {};
+      for (const c of consentsRes.consents ?? []) {
+        map[c.purpose] = Boolean(c.granted);
+      }
+      setConsentsByPurpose(map);
     } catch {
       // ignore
     }
   }, [isAuthenticated]);
+
+  const handleToggleAiConsent = async (purpose: string, granted: boolean) => {
+    setConsentBusy(true);
+    setError(null);
+    try {
+      await apiFetch('/api/privacy/consents', {
+        method: 'PATCH',
+        body: JSON.stringify({ purpose, granted }),
+      });
+      setConsentsByPurpose((prev) => ({ ...prev, [purpose]: granted }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update AI consent');
+    } finally {
+      setConsentBusy(false);
+    }
+  };
 
   useEffect(() => {
     void loadSavedDocs();
@@ -118,25 +159,55 @@ export function DocumentsPage() {
 
     const ext = (doc.extracted_json ?? {}) as Record<string, unknown>;
     if (Array.isArray(ext.lineItems)) {
-      setBillItems(ext.lineItems as BillItem[]);
+      const lines = ext.lineItems as BillItem[];
+      setBillItems(
+        lines.length > 0
+          ? lines
+          : doc.doc_type !== 'prescription' && doc.doc_type !== 'lab_report'
+          ? [{ id: `row-${Date.now()}`, description: '', category: 'other', quantity: null, unitAmountInr: null, totalAmountInr: null, entrySource: 'manual_entry' }]
+          : []
+      );
     }
     if (Array.isArray(ext.prescriptionItems)) {
-      setRxItems(ext.prescriptionItems as RxItem[]);
+      const rxs = ext.prescriptionItems as RxItem[];
+      setRxItems(
+        rxs.length > 0
+          ? rxs
+          : doc.doc_type === 'prescription'
+          ? [{ id: `rx-${Date.now()}`, itemType: 'medicine', name: '', strength: '', dosage: '', frequency: '', duration: '', notes: '', entrySource: 'manual_entry' }]
+          : []
+      );
     }
     if (Array.isArray(ext.labMetrics)) {
-      setLabItems(ext.labMetrics as LabItem[]);
+      const labs = ext.labMetrics as LabItem[];
+      setLabItems(
+        labs.length > 0
+          ? labs
+          : doc.doc_type === 'lab_report'
+          ? [{ id: `lab-${Date.now()}`, testName: '', observedValue: '', unit: '', refRange: '', flag: 'unknown', entrySource: 'manual_entry' }]
+          : []
+      );
     }
 
     if (doc.ocr_status === 'confirmed' && doc.analysis_json) {
       setStep(3);
-    } else if (doc.ocr_status === 'extracted') {
+    } else if (
+      [
+        'extracted',
+        'partially_extracted',
+        'unreadable',
+        'extraction_failed',
+        'requires_manual_entry',
+        'requires_verification',
+      ].includes(doc.ocr_status)
+    ) {
       setStep(2);
     } else {
       setStep(1);
     }
   };
 
-  const handleFileUpload = async (file: File) => {
+  const handleFileUpload = async (file: File, runAi: boolean) => {
     setError(null);
     setBusy(true);
     try {
@@ -151,13 +222,33 @@ export function DocumentsPage() {
         body: formData,
       });
       const uploadJson = await uploadRes.json();
-      if (!uploadRes.ok) throw new Error(uploadJson.error || 'Upload failed');
+      if (!uploadRes.ok) throw new Error(uploadJson.message || uploadJson.error || 'Upload failed');
 
-      const analyzeRes = await apiFetch<{ document: DocumentRecord }>(
-        `/api/documents/${uploadJson.document.id}/analyze`,
-        { method: 'POST' }
-      );
-      hydrateFromDoc(analyzeRes.document);
+      if (!runAi) {
+        const manualRes = await apiFetch<{ document: DocumentRecord }>(
+          `/api/documents/${uploadJson.document.id}/manual-entry`,
+          { method: 'POST' }
+        );
+        hydrateFromDoc(manualRes.document);
+        await loadSavedDocs();
+        return;
+      }
+
+      const analyzeRes = await fetch(`/api/documents/${uploadJson.document.id}/analyze`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const analyzeJson = await analyzeRes.json();
+      if (analyzeRes.status === 403 && analyzeJson.error === 'AI_CONSENT_REQUIRED') {
+        setAiConsentDocId(uploadJson.document.id);
+        setError(analyzeJson.message || 'AI processing consent is required.');
+        await loadSavedDocs();
+        return;
+      }
+      if (!analyzeRes.ok) {
+        throw new Error(analyzeJson.error || 'Analysis failed');
+      }
+      hydrateFromDoc(analyzeJson.document);
       await loadSavedDocs();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to upload & extract');
@@ -188,10 +279,33 @@ export function DocumentsPage() {
   const handleConfirm = async () => {
     if (!currentDoc) return;
     setError(null);
+
+    const confirmedItems =
+      mode === 'prescription'
+        ? rxItems.filter((it) => (it.name ?? '').trim().length > 0)
+        : mode === 'lab_report'
+        ? labItems.filter((it) => (it.testName ?? '').trim().length > 0)
+        : billItems.filter((it) => (it.description ?? '').trim().length > 0);
+
+    if (confirmedItems.length === 0) {
+      setError('Please enter at least one item before confirming.');
+      return;
+    }
+
+    if (
+      mode === 'hospital_estimate' &&
+      (confirmedItems as BillItem[]).some(
+        (it) => it.quantity === null || it.unitAmountInr === null || it.totalAmountInr === null
+      )
+    ) {
+      setError(
+        'One or more bill items have missing quantity, unit amount, or total amount. Fill them in (enter 0 only if genuinely ₹0) before confirming.'
+      );
+      return;
+    }
+
     setBusy(true);
     try {
-      const confirmedItems =
-        mode === 'prescription' ? rxItems : mode === 'lab_report' ? labItems : billItems;
 
       const res = await apiFetch<{ document: DocumentRecord }>(
         `/api/documents/${currentDoc.id}/confirm`,
@@ -339,8 +453,33 @@ export function DocumentsPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800">
-          {error}
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800 space-y-2">
+          <p>{error}</p>
+          {aiConsentDocId && (
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/privacy-consent"
+                className="rounded-lg bg-teal-600 px-3 py-1.5 text-[11px] font-semibold text-white"
+              >
+                Enable AI Consent in Privacy
+              </Link>
+              <button
+                type="button"
+                onClick={async () => {
+                  const manualRes = await apiFetch<{ document: DocumentRecord }>(
+                    `/api/documents/${aiConsentDocId}/manual-entry`,
+                    { method: 'POST' }
+                  );
+                  setAiConsentDocId(null);
+                  setError(null);
+                  hydrateFromDoc(manualRes.document);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-800"
+              >
+                Continue with Manual Entry
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -368,6 +507,59 @@ export function DocumentsPage() {
             ))}
           </div>
 
+          {/* Explicit External AI Consent & Disclosure */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-teal-700" />
+                <span className="font-bold text-slate-900">
+                  External AI Processing Consent ({requiredAiPurpose})
+                </span>
+              </div>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                  hasRequiredAiConsent
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-slate-100 border-slate-200 text-slate-700'
+                }`}
+              >
+                {hasRequiredAiConsent ? 'Opted In' : 'Not Granted (Default)'}
+              </span>
+            </div>
+            <p className="text-slate-600 leading-relaxed">
+              Uploading stores your file privately without sending it to AI. If you explicitly opt
+              in to <strong>{requiredAiPurpose}</strong>, your uploaded file is sent to the{' '}
+              <strong>Google Gemini API</strong> to extract line items or lab/prescription details.
+              Withdrawing consent blocks future AI calls and cancels pending AI jobs, but cannot
+              delete data already transmitted to an external provider.
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-slate-800 font-medium">
+                <input
+                  type="checkbox"
+                  checked={hasRequiredAiConsent}
+                  disabled={consentBusy}
+                  onChange={(e) => void handleToggleAiConsent(requiredAiPurpose, e.target.checked)}
+                  className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                />
+                <span>
+                  I explicitly opt in to external AI processing ({requiredAiPurpose}) for this
+                  purpose
+                </span>
+              </label>
+              {hasRequiredAiConsent && (
+                <button
+                  type="button"
+                  disabled={consentBusy}
+                  onClick={() => void handleToggleAiConsent(requiredAiPurpose, false)}
+                  className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100"
+                >
+                  Withdraw Consent
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-8 text-center space-y-3">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
               <Upload className="w-6 h-6" />
@@ -381,20 +573,48 @@ export function DocumentsPage() {
                 Stored privately outside web roots — never public URLs.
               </p>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-700">
-              <FileScan className="w-4 h-4" />
-              <span>{busy ? 'Extracting...' : 'Select File & Extract with AI'}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                className="hidden"
-                disabled={busy}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleFileUpload(file);
-                }}
-              />
-            </label>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <label
+                className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-white ${
+                  hasRequiredAiConsent
+                    ? 'cursor-pointer bg-teal-600 hover:bg-teal-700'
+                    : 'cursor-not-allowed bg-slate-400'
+                }`}
+              >
+                <FileScan className="w-4 h-4" />
+                <span>
+                  {busy
+                    ? 'Extracting...'
+                    : hasRequiredAiConsent
+                    ? 'Select File & Extract with AI'
+                    : 'AI Extraction Disabled (Opt In Above)'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  disabled={busy || !hasRequiredAiConsent}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleFileUpload(file, true);
+                  }}
+                />
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                <Upload className="w-4 h-4 text-slate-600" />
+                <span>Upload &amp; Enter Manually (No AI)</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleFileUpload(file, false);
+                  }}
+                />
+              </label>
+            </div>
           </div>
 
           {/* 3 Built-in Demo Samples */}
@@ -454,14 +674,53 @@ export function DocumentsPage() {
       {/* STEP 2: MANDATORY HUMAN-IN-THE-LOOP CONFIRMATION GATE */}
       {step === 2 && currentDoc && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-950 flex flex-wrap items-center justify-between gap-2">
+          <div
+            className={`rounded-xl border px-4 py-2.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
+              currentDoc.ocr_status === 'extraction_failed' || currentDoc.ocr_status === 'unreadable'
+                ? 'border-red-200 bg-red-50 text-red-900'
+                : 'border-amber-200 bg-amber-50 text-amber-950'
+            }`}
+          >
             <span>
-              Check every extracted line carefully. Fix any OCR mistake before running the
-              comparison.
+              {currentDoc.ocr_status === 'extraction_failed'
+                ? 'AI extraction failed or provider unavailable. Your original uploaded file is preserved — enter items manually below.'
+                : currentDoc.ocr_status === 'unreadable'
+                ? 'Document could not be read clearly. Enter items manually or retry with a clearer scan.'
+                : currentDoc.ocr_status === 'partially_extracted'
+                ? 'Partially extracted — some fields were unreadable or missing. Fill in and verify every highlighted item before continuing.'
+                : currentDoc.ocr_status === 'requires_manual_entry'
+                ? 'Manual entry mode — no external AI data was generated. Enter items below and verify.'
+                : 'AI/OCR extracted items require human verification before running the report.'}
             </span>
-            <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold">
-              AI Mode: {currentDoc.ai_mode}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold">
+                Status: {currentDoc.ocr_status} • Mode: {currentDoc.ai_mode}
+              </span>
+              {!currentDoc.is_demo_sample && hasRequiredAiConsent && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setError(null);
+                    setBusy(true);
+                    try {
+                      const res = await apiFetch<{ document: DocumentRecord }>(
+                        `/api/documents/${currentDoc.id}/analyze`,
+                        { method: 'POST' }
+                      );
+                      hydrateFromDoc(res.document);
+                    } catch (err) {
+                      setError(err instanceof ApiError ? err.message : 'Retry failed');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Retry AI Extraction
+                </button>
+              )}
+            </div>
           </div>
 
           {mode === 'hospital_estimate' && (
@@ -470,27 +729,45 @@ export function DocumentsPage() {
                 {billItems.map((it, idx) => (
                   <div
                     key={it.id}
-                    className="grid sm:grid-cols-12 gap-2 items-center rounded-xl border border-slate-200 bg-canvas p-2.5 text-xs"
+                    className={`grid sm:grid-cols-12 gap-2 items-center rounded-xl border p-2.5 text-xs ${
+                      it.missingFields && it.missingFields.length > 0
+                        ? 'border-amber-300 bg-amber-50/40'
+                        : 'border-slate-200 bg-canvas'
+                    }`}
                   >
                     <input
-                      value={it.description}
+                      value={it.description ?? ''}
                       onChange={(e) =>
                         setBillItems((prev) =>
                           prev.map((row, i) =>
-                            i === idx ? { ...row, description: e.target.value } : row
+                            i === idx
+                              ? {
+                                  ...row,
+                                  description: e.target.value,
+                                  entrySource:
+                                    row.entrySource === 'ai_ocr' ? 'user_corrected' : row.entrySource ?? 'manual_entry',
+                                }
+                              : row
                           )
                         )
                       }
-                      className="sm:col-span-5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
-                      placeholder="Description"
+                      className="sm:col-span-4 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                      placeholder="Description (required)"
                     />
                     <input
                       type="number"
-                      value={it.quantity}
+                      value={it.quantity === null ? '' : it.quantity}
                       onChange={(e) =>
                         setBillItems((prev) =>
                           prev.map((row, i) =>
-                            i === idx ? { ...row, quantity: Number(e.target.value) || 1 } : row
+                            i === idx
+                              ? {
+                                  ...row,
+                                  quantity: e.target.value === '' ? null : Number(e.target.value),
+                                  entrySource:
+                                    row.entrySource === 'ai_ocr' ? 'user_corrected' : row.entrySource ?? 'manual_entry',
+                                }
+                              : row
                           )
                         )
                       }
@@ -499,12 +776,17 @@ export function DocumentsPage() {
                     />
                     <input
                       type="number"
-                      value={it.unitAmountInr}
+                      value={it.unitAmountInr === null ? '' : it.unitAmountInr}
                       onChange={(e) =>
                         setBillItems((prev) =>
                           prev.map((row, i) =>
                             i === idx
-                              ? { ...row, unitAmountInr: Number(e.target.value) || 0 }
+                              ? {
+                                  ...row,
+                                  unitAmountInr: e.target.value === '' ? null : Number(e.target.value),
+                                  entrySource:
+                                    row.entrySource === 'ai_ocr' ? 'user_corrected' : row.entrySource ?? 'manual_entry',
+                                }
                               : row
                           )
                         )
@@ -514,12 +796,17 @@ export function DocumentsPage() {
                     />
                     <input
                       type="number"
-                      value={it.totalAmountInr}
+                      value={it.totalAmountInr === null ? '' : it.totalAmountInr}
                       onChange={(e) =>
                         setBillItems((prev) =>
                           prev.map((row, i) =>
                             i === idx
-                              ? { ...row, totalAmountInr: Number(e.target.value) || 0 }
+                              ? {
+                                  ...row,
+                                  totalAmountInr: e.target.value === '' ? null : Number(e.target.value),
+                                  entrySource:
+                                    row.entrySource === 'ai_ocr' ? 'user_corrected' : row.entrySource ?? 'manual_entry',
+                                }
                               : row
                           )
                         )
@@ -527,6 +814,13 @@ export function DocumentsPage() {
                       className="sm:col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
                       placeholder="Total ₹"
                     />
+                    <span className="sm:col-span-1 text-[10px] font-semibold text-slate-500 text-center">
+                      {it.entrySource === 'ai_ocr'
+                        ? 'AI/OCR'
+                        : it.entrySource === 'user_corrected'
+                        ? 'Edited'
+                        : 'Manual'}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setBillItems((prev) => prev.filter((_, i) => i !== idx))}
@@ -546,9 +840,10 @@ export function DocumentsPage() {
                         id: `row-${Date.now()}`,
                         description: '',
                         category: 'other',
-                        quantity: 1,
-                        unitAmountInr: 0,
-                        totalAmountInr: 0,
+                        quantity: null,
+                        unitAmountInr: null,
+                        totalAmountInr: null,
+                        entrySource: 'manual_entry',
                       },
                     ])
                   }
@@ -604,7 +899,7 @@ export function DocumentsPage() {
           {mode === 'prescription' && (
             <div className="space-y-2">
               {rxItems.map((it, idx) => (
-                <div key={it.id} className="grid sm:grid-cols-12 gap-2 text-xs">
+                <div key={it.id} className="grid sm:grid-cols-12 gap-2 text-xs items-center">
                   <select
                     value={it.itemType}
                     onChange={(e) =>
@@ -614,60 +909,137 @@ export function DocumentsPage() {
                         )
                       )
                     }
-                    className="sm:col-span-3 rounded-lg border border-slate-200 px-2 py-1.5"
+                    className="sm:col-span-2 rounded-lg border border-slate-200 px-2 py-1.5"
                   >
                     <option value="test">Test</option>
                     <option value="procedure">Procedure</option>
                     <option value="medicine">Medicine</option>
                     <option value="followup">Follow-up</option>
+                    <option value="unknown">Unknown</option>
                   </select>
                   <input
-                    value={it.name}
+                    value={it.name ?? ''}
+                    placeholder="Item / Medicine Name"
                     onChange={(e) =>
                       setRxItems((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, name: e.target.value } : r))
-                      )
-                    }
-                    className="sm:col-span-8 rounded-lg border border-slate-200 px-2.5 py-1.5"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setRxItems((prev) => prev.filter((_, i) => i !== idx))}
-                    className="sm:col-span-1 text-slate-400 hover:text-red-600"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {mode === 'lab_report' && (
-            <div className="space-y-2">
-              {labItems.map((it, idx) => (
-                <div key={it.id} className="grid sm:grid-cols-12 gap-2 text-xs">
-                  <input
-                    value={it.testName}
-                    onChange={(e) =>
-                      setLabItems((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, testName: e.target.value } : r))
+                        prev.map((r, i) =>
+                          i === idx
+                            ? {
+                                ...r,
+                                name: e.target.value,
+                                entrySource: r.entrySource === 'ai_ocr' ? 'user_corrected' : r.entrySource ?? 'manual_entry',
+                              }
+                            : r
+                        )
                       )
                     }
                     className="sm:col-span-4 rounded-lg border border-slate-200 px-2.5 py-1.5"
                   />
                   <input
-                    value={it.observedValue}
+                    value={it.dosage ?? ''}
+                    placeholder="Dosage / Strength"
                     onChange={(e) =>
-                      setLabItems((prev) =>
+                      setRxItems((prev) =>
                         prev.map((r, i) =>
-                          i === idx ? { ...r, observedValue: e.target.value } : r
+                          i === idx
+                            ? {
+                                ...r,
+                                dosage: e.target.value,
+                                entrySource: r.entrySource === 'ai_ocr' ? 'user_corrected' : r.entrySource ?? 'manual_entry',
+                              }
+                            : r
                         )
                       )
                     }
                     className="sm:col-span-3 rounded-lg border border-slate-200 px-2.5 py-1.5"
                   />
                   <input
-                    value={it.refRange}
+                    value={it.frequency ?? ''}
+                    placeholder="Frequency / Duration"
+                    onChange={(e) =>
+                      setRxItems((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, frequency: e.target.value } : r))
+                      )
+                    }
+                    className="sm:col-span-2 rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setRxItems((prev) => prev.filter((_, i) => i !== idx))}
+                    className="sm:col-span-1 text-slate-400 hover:text-red-600 justify-self-center"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setRxItems((prev) => [
+                    ...prev,
+                    { id: `rx-${Date.now()}`, itemType: 'medicine', name: '', dosage: '', frequency: '', entrySource: 'manual_entry' },
+                  ])
+                }
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Prescription Item
+              </button>
+            </div>
+          )}
+
+          {mode === 'lab_report' && (
+            <div className="space-y-2">
+              {labItems.map((it, idx) => (
+                <div key={it.id} className="grid sm:grid-cols-12 gap-2 text-xs items-center">
+                  <input
+                    value={it.testName ?? ''}
+                    placeholder="Test Name"
+                    onChange={(e) =>
+                      setLabItems((prev) =>
+                        prev.map((r, i) =>
+                          i === idx
+                            ? {
+                                ...r,
+                                testName: e.target.value,
+                                entrySource: r.entrySource === 'ai_ocr' ? 'user_corrected' : r.entrySource ?? 'manual_entry',
+                              }
+                            : r
+                        )
+                      )
+                    }
+                    className="sm:col-span-3 rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  />
+                  <input
+                    value={it.observedValue ?? ''}
+                    placeholder="Value"
+                    onChange={(e) =>
+                      setLabItems((prev) =>
+                        prev.map((r, i) =>
+                          i === idx
+                            ? {
+                                ...r,
+                                observedValue: e.target.value,
+                                entrySource: r.entrySource === 'ai_ocr' ? 'user_corrected' : r.entrySource ?? 'manual_entry',
+                              }
+                            : r
+                        )
+                      )
+                    }
+                    className="sm:col-span-2 rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  />
+                  <input
+                    value={it.unit ?? ''}
+                    placeholder="Unit"
+                    onChange={(e) =>
+                      setLabItems((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, unit: e.target.value } : r))
+                      )
+                    }
+                    className="sm:col-span-2 rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  />
+                  <input
+                    value={it.refRange ?? ''}
+                    placeholder="Reference Range"
                     onChange={(e) =>
                       setLabItems((prev) =>
                         prev.map((r, i) => (i === idx ? { ...r, refRange: e.target.value } : r))
@@ -693,6 +1065,18 @@ export function DocumentsPage() {
                   </select>
                 </div>
               ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setLabItems((prev) => [
+                    ...prev,
+                    { id: `lab-${Date.now()}`, testName: '', observedValue: '', unit: '', refRange: '', flag: 'unknown', entrySource: 'manual_entry' },
+                  ])
+                }
+                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Lab Metric
+              </button>
             </div>
           )}
 
@@ -865,13 +1249,23 @@ function BillXrayReportView({
     matchedBenchmarkSubtotalInr: number;
     matchedItemsCount: number;
     unmatchedItemsCount: number;
+    manualVerificationItemsCount?: number;
+    arithmeticWarningsCount?: number;
     nppaFlagsCount: number;
     cghsBundledWarningsCount: number;
   };
+  const billingContextLabel =
+    (analysis.billingContextLabel as string | undefined) ?? 'Reference Comparison';
   const auditedItems = (analysis.auditedItems as Array<{
     id: string;
     description: string;
     totalAmountInr: number;
+    arithmeticCheck?: {
+      valid: boolean;
+      expectedTotalInr: number;
+      deltaInr: number;
+      note: string | null;
+    };
     bundledRuleFlag: { flagged: boolean; scope: string | null; reason: string | null };
     nppaCheck: {
       status: string;
@@ -881,7 +1275,10 @@ function BillXrayReportView({
     };
     cghsMatch: {
       matchStatus: string;
+      isOfficialCghs?: boolean;
       matchedServiceName: string | null;
+      sourceName?: string | null;
+      effectiveDate?: string | null;
       adjustedBenchmarkInr: number | null;
       diffInr: number | null;
       multiple: number | null;
@@ -904,15 +1301,15 @@ function BillXrayReportView({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
         <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-slate-500">Total Quoted</p>
+          <p className="text-slate-500">Original Bill Amount</p>
           <p className="text-base font-bold text-slate-900">
             ₹{summary.totalQuotedInr.toLocaleString('en-IN')}
           </p>
         </div>
         <div className="rounded-xl border border-teal-200 bg-teal-50 p-3">
-          <p className="text-teal-800">Matched CGHS Ref</p>
+          <p className="text-teal-800">CGHS Ref ({summary.matchedItemsCount} matched)</p>
           <p className="text-base font-bold text-teal-900">
             ₹{summary.matchedBenchmarkSubtotalInr.toLocaleString('en-IN')}
           </p>
@@ -920,6 +1317,12 @@ function BillXrayReportView({
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <p className="text-slate-500">Unmatched Items</p>
           <p className="text-base font-bold text-slate-900">{summary.unmatchedItemsCount}</p>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-amber-800">Manual Verification</p>
+          <p className="text-base font-bold text-amber-900">
+            {summary.manualVerificationItemsCount ?? summary.unmatchedItemsCount}
+          </p>
         </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-3">
           <p className="text-red-800">NPPA Legal Flags</p>
@@ -931,8 +1334,11 @@ function BillXrayReportView({
         </div>
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
-        {String(analysis.applicabilityBanner)}
+      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 space-y-1">
+        <p>
+          <strong>Billing Context:</strong> {billingContextLabel}
+        </p>
+        <p>{String(analysis.applicabilityBanner)}</p>
       </div>
 
       {chartData.length > 0 && (
@@ -971,17 +1377,32 @@ function BillXrayReportView({
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                     item.nppaCheck.status === 'exceeds_excl_gst_check_invoice'
                       ? 'bg-red-50 border-red-200 text-red-800'
+                      : item.nppaCheck.status === 'within_cap'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                       : 'bg-amber-50 border-amber-200 text-amber-900'
                   }`}
                 >
                   <AlertTriangle className="w-3 h-3" />
-                  NPPA CAP CHECK: {item.nppaCheck.ceilingRangeText}
+                  {item.nppaCheck.status === 'ambiguous_variant'
+                    ? `NPPA VARIANT UNSPECIFIED — VERIFY: ${item.nppaCheck.ceilingRangeText}`
+                    : item.nppaCheck.status === 'within_cap'
+                    ? `NPPA WITHIN CAP: ${item.nppaCheck.ceilingRangeText}`
+                    : `NPPA CAP CHECK: ${item.nppaCheck.ceilingRangeText}`}
+                </span>
+              )}
+
+              {item.arithmeticCheck && !item.arithmeticCheck.valid && (
+                <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-800">
+                  ARITHMETIC CHECK: Expected ₹
+                  {item.arithmeticCheck.expectedTotalInr.toLocaleString('en-IN')}
                 </span>
               )}
 
               {item.bundledRuleFlag.flagged && (
                 <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                  CGHS BUNDLED RULE
+                  {item.bundledRuleFlag.scope === 'CGHS_BENEFICIARY_RULE'
+                    ? 'CGHS BUNDLED RULE'
+                    : 'ITEMIZATION CHECK'}
                 </span>
               )}
 
@@ -991,6 +1412,10 @@ function BillXrayReportView({
                     ? `+₹${item.cghsMatch.diffInr.toLocaleString('en-IN')} · ${item.cghsMatch.multiple}× CGHS ref`
                     : `${item.cghsMatch.multiple}× CGHS ref`}
                 </span>
+              ) : item.cghsMatch.matchStatus === 'reference_estimate_only' ? (
+                <span className="rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[11px] font-semibold text-purple-800">
+                  NON-CGHS REFERENCE ESTIMATE
+                </span>
               ) : (
                 <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
                   NO BENCHMARK MATCH
@@ -998,8 +1423,20 @@ function BillXrayReportView({
               )}
             </div>
 
+            {item.arithmeticCheck?.note && (
+              <p className="text-red-800 font-medium">{item.arithmeticCheck.note}</p>
+            )}
+            {item.cghsMatch.sourceName && (
+              <p className="text-[11px] text-slate-500">
+                Source: {item.cghsMatch.sourceName}
+                {item.cghsMatch.effectiveDate
+                  ? ` • Effective: ${item.cghsMatch.effectiveDate}`
+                  : ' • Effective date unavailable'}
+              </p>
+            )}
+
             {item.nppaCheck.advice && (
-              <p className="text-red-800 font-medium">
+              <p className={getNppaAdviceTextClass(item.nppaCheck.status)}>
                 {item.nppaCheck.advice} ({item.nppaCheck.orderReference})
               </p>
             )}

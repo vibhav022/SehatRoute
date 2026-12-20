@@ -124,6 +124,23 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+
+    // Attempt real geocoding via Nominatim proxy endpoint; never invent coordinates on failure
+    const params = new URLSearchParams({ city });
+    if (area) params.set('area', area);
+    if (pincode) params.set('pincode', pincode);
+    fetch(`/api/facilities/geocode?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((geo: { ok?: boolean; lat?: number; lng?: number } | null) => {
+        if (geo?.ok && typeof geo.lat === 'number' && typeof geo.lng === 'number') {
+          setState((prev) =>
+            prev.mode === 'manual' && prev.city === city
+              ? { ...prev, lat: geo.lat!, lng: geo.lng! }
+              : prev
+          );
+        }
+      })
+      .catch(() => undefined);
   };
 
   const skipLocation = () => {
