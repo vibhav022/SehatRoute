@@ -1,0 +1,22 @@
+{
+  "model_name": "SehatRoute Care-Episode Cost Spread Estimator",
+  "version": "1.0.0-cghs2025-ridge",
+  "dataset_type": "SYNTHETIC_CALIBRATED_TO_CGHS_OCT_2025",
+  "training_backend": "python-stdlib-closed-form-ridge",
+  "sample_count": 4000,
+  "train_test_split": "80% train (3,200) / 20% test (800)",
+  "metrics": {
+    "mae_inr": 5922.61,
+    "rmse_inr": 15481.38,
+    "r2_log": 0.9877,
+    "interval_80_coverage_pct": 78.5,
+    "median_relative_error_pct": 13.23
+  },
+  "intended_use": "Provides illustrative P10/P50/P90 episode cost-spread intervals anchored to CGHS Oct 2025 multipliers when hospital quotations are incomplete.",
+  "limitations": [
+    "Trained on synthetic data calibrated to CGHS Oct 2025 multipliers \u2014 NOT real private-hospital billing claims.",
+    "Does not account for unexpected ICU complications, premium imported implants, or hospital-specific room upgrades.",
+    "Always confirm final pricing via a direct hospital quotation."
+  ],
+  "trained_at": "2026-12-20T15:50:15.071466+00:00"
+}

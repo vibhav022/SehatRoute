@@ -1,0 +1,12 @@
+{
+  "name": "sehatroute",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SehatRoute — AI-Powered Smart Healthcare Navigator & Cost Intelligence Platform",
+  "scripts": {
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "db:setup": "npm --prefix server run db:migrate && npm --prefix server run db:seed",
+    "build": "npm --prefix server run build && npm --prefix client run build"
+  }
+}

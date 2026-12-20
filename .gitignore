@@ -1,0 +1,9 @@
+node_modules
+.env
+private_uploads/*
+!private_uploads/.gitkeep
+dist
+*.log
+*.db
+*.sqlite
+__pycache__

@@ -1,0 +1,110 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AdminLayout } from './components/layout/AdminLayout';
+import { PatientLayout } from './components/layout/PatientLayout';
+import { ProviderLayout } from './components/layout/ProviderLayout';
+import { PublicLayout } from './components/layout/PublicLayout';
+import { ProtectedRoute } from './components/shared/ProtectedRoute';
+import { AuthProvider } from './contexts/AuthContext';
+import { LocationProvider } from './contexts/LocationContext';
+import { NotificationProvider } from './contexts/NotificationContext';
+import { I18nProvider } from './i18n/I18nContext';
+import { AdminAssistancePage } from './modules/admin/AdminAssistancePage';
+import { AdminAuditPage } from './modules/admin/AdminAuditPage';
+import { AdminBloodReviewsPage } from './modules/admin/AdminBloodReviewsPage';
+import { AdminFacilitiesPage } from './modules/admin/AdminFacilitiesPage';
+import { AdminOverviewPage } from './modules/admin/AdminOverviewPage';
+import { AdminPricesPage } from './modules/admin/AdminPricesPage';
+import { AssistancePage } from './modules/assistance/AssistancePage';
+import { BloodConnectPage } from './modules/blood/BloodConnectPage';
+import { DoctorConnectPage } from './modules/consults/DoctorConnectPage';
+import { CopilotPage } from './modules/copilot/CopilotPage';
+import { CostsPage } from './modules/costs/CostsPage';
+import { DiscoverPage } from './modules/discovery/DiscoverPage';
+import { ProviderProfilePage as PatientProviderDetailPage } from './modules/discovery/ProviderProfilePage';
+import { DocumentsPage } from './modules/documents/DocumentsPage';
+import { FamilyCarePage } from './modules/family/FamilyCarePage';
+import { PrivacyConsentPage } from './modules/privacy/PrivacyConsentPage';
+import { ProviderCatalogPage } from './modules/provider/ProviderCatalogPage';
+import { ProviderConsultsPage } from './modules/provider/ProviderConsultsPage';
+import { ProviderOverviewPage } from './modules/provider/ProviderOverviewPage';
+import { ProviderProfilePage } from './modules/provider/ProviderProfilePage';
+import { ProviderQuotesPage } from './modules/provider/ProviderQuotesPage';
+import { MedicalVaultPage } from './modules/vault/MedicalVaultPage';
+import { LoginPage, RegisterPage } from './pages/public/AuthShellPages';
+import { LandingPage } from './pages/public/LandingPage';
+
+export function App() {
+  return (
+    <I18nProvider>
+      <AuthProvider>
+        <LocationProvider>
+          <NotificationProvider>
+            <BrowserRouter>
+              <Routes>
+                {/* Public Routes */}
+                <Route element={<PublicLayout />}>
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/privacy-consent" element={<PrivacyConsentPage />} />
+                </Route>
+
+                {/* Patient Portal Routes */}
+                <Route path="/app" element={<PatientLayout />}>
+                  <Route index element={<CopilotPage />} />
+                  <Route path="discover" element={<DiscoverPage />} />
+                  <Route path="providers/:id" element={<PatientProviderDetailPage />} />
+                  <Route path="costs" element={<CostsPage />} />
+                  <Route path="documents" element={<DocumentsPage />} />
+                  <Route path="assistance" element={<AssistancePage />} />
+                  <Route path="consults" element={<DoctorConnectPage />} />
+                  <Route path="vault" element={<MedicalVaultPage />} />
+                  <Route path="family" element={<FamilyCarePage />} />
+                  <Route path="blood" element={<BloodConnectPage />} />
+                </Route>
+
+                {/* Provider Portal Routes (Protected: provider role) */}
+                <Route
+                  path="/provider"
+                  element={
+                    <ProtectedRoute allowedRoles={['provider']}>
+                      <ProviderLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<ProviderOverviewPage />} />
+                  <Route path="profile" element={<ProviderProfilePage />} />
+                  <Route path="catalog" element={<ProviderCatalogPage />} />
+                  <Route path="consults" element={<ProviderConsultsPage />} />
+                  <Route path="quotes" element={<ProviderQuotesPage />} />
+                </Route>
+
+                {/* Admin Portal Routes (Protected: admin role) */}
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin']}>
+                      <AdminLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<AdminOverviewPage />} />
+                  <Route path="facilities" element={<AdminFacilitiesPage />} />
+                  <Route path="prices" element={<AdminPricesPage />} />
+                  <Route path="assistance" element={<AdminAssistancePage />} />
+                  <Route path="blood-reviews" element={<AdminBloodReviewsPage />} />
+                  <Route path="audit" element={<AdminAuditPage />} />
+                </Route>
+
+                {/* Fallback */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </BrowserRouter>
+          </NotificationProvider>
+        </LocationProvider>
+      </AuthProvider>
+    </I18nProvider>
+  );
+}
+
+export default App;
