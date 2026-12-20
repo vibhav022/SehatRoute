@@ -14,20 +14,30 @@ const optionalNumber = z
     return Number.isFinite(n) ? n : undefined;
   });
 
+const optionalLat = optionalNumber.refine(
+  (v) => v === undefined || (v >= -90 && v <= 90),
+  'Latitude must be between -90 and 90',
+);
+const optionalLng = optionalNumber.refine(
+  (v) => v === undefined || (v >= -180 && v <= 180),
+  'Longitude must be between -180 and 180',
+);
+
 export const FacilitySearchQuerySchema = z.object({
   q: z.string().trim().max(120).optional().default(''),
   type: z.enum(['all', 'hospital', 'clinic', 'diagnostic_center']).optional().default('all'),
   specialty: z.string().trim().max(120).optional().default(''),
   serviceIds: z.string().trim().max(1000).optional().default(''),
   city: z.string().trim().max(80).optional().default(''),
-  lat: optionalNumber,
-  lng: optionalNumber,
+  lat: optionalLat,
+  lng: optionalLng,
   maxDistanceKm: optionalNumber,
   budgetMaxInr: optionalNumber,
   accreditation: z.string().trim().max(60).optional().default(''),
   pmjay: boolQuery,
   emergency: boolQuery,
   includePending: boolQuery,
+  includeDemo: boolQuery,
   weightService: optionalNumber,
   weightPrice: optionalNumber,
   weightDistance: optionalNumber,
@@ -47,10 +57,15 @@ export const DoctorSearchQuerySchema = z.object({
   specialty: z.string().trim().max(120).optional().default(''),
   facilityId: z.string().uuid().optional(),
   city: z.string().trim().max(80).optional().default(''),
+  lat: optionalLat,
+  lng: optionalLng,
+  maxDistanceKm: optionalNumber,
+  sortBy: z.enum(['name', 'distance']).optional().default('name'),
   verifiedOnly: z
     .enum(['true', 'false'])
     .optional()
     .transform((v) => v !== 'false'),
+  includeDemo: boolQuery,
 });
 
 export type FacilitySearchQuery = z.infer<typeof FacilitySearchQuerySchema>;

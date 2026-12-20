@@ -13,7 +13,8 @@ export async function getBenchmarksService() {
         s.category, s.specialty, s.ward_adjusts, s.super_specialty_applies, s.stay_days_cap,
         po.expected_inr AS cghs_base_inr,
         po.applicability_scope,
-        ps.source_type, ps.source_label, ps.checked_date
+        ps.source_type, ps.source_label, ps.checked_date,
+        (s.cghs_code IS NOT NULL AND ps.source_type = 'cghs_benchmark') AS is_official_cghs
       FROM services s
       LEFT JOIN price_observations po
         ON po.service_id = s.id AND po.facility_id IS NULL AND po.status = 'approved'
@@ -26,6 +27,14 @@ export async function getBenchmarksService() {
   }
 }
 
+export function applyTaxAndDiscount(subtotalInr: number, taxPct = 0, discountInr = 0): number {
+  const safeSub = Number.isFinite(subtotalInr) && subtotalInr >= 0 ? subtotalInr : 0;
+  const safeTax = Number.isFinite(taxPct) && taxPct >= 0 && taxPct <= 30 ? taxPct : 0;
+  const safeDisc = Number.isFinite(discountInr) && discountInr >= 0 ? discountInr : 0;
+  const withTax = safeSub * (1 + safeTax / 100);
+  return Math.max(0, Math.round(withTax - safeDisc));
+}
+
 export async function estimateCostsService(input: z.infer<typeof EstimateRequestSchema>) {
   let servicesRes;
   try {
@@ -34,6 +43,7 @@ export async function estimateCostsService(input: z.infer<typeof EstimateRequest
          s.*,
          po.expected_inr AS cghs_base_inr,
          ps.checked_date AS cghs_checked_date,
+         ps.source_type AS cghs_source_type,
          ps.source_label AS cghs_source_label
        FROM services s
        LEFT JOIN price_observations po
@@ -85,55 +95,70 @@ export async function estimateCostsService(input: z.infer<typeof EstimateRequest
   let mlExpectedSum = 0;
   let mlHighSum = 0;
 
+  let procedureIndex = 0;
+
   const lineItems = input.serviceIds
     .map((sId, idx) => {
       const srv = servicesRes.rows.find((r) => r.id === sId);
       if (!srv) return null;
 
-      const sessionRole: SessionRole =
-        input.sessionRoles?.[idx] ?? (idx === 0 ? 'primary' : 'second_same_session');
-
-      const baseInr = srv.cghs_base_inr ? Number(srv.cghs_base_inr) : null;
-      const cghsAdjusted = baseInr
-        ? calculateCghsBenchmark({
-            baseTierXNabhSemiPrivateInr: baseInr,
-            cityTier: input.cityTier,
-            accreditation: input.accreditation,
-            ward: input.ward,
-            wardAdjusts: Boolean(srv.ward_adjusts),
-            superSpecialtyApplies: Boolean(srv.super_specialty_applies),
-            sessionRole,
-          })
-        : null;
-
-      if (cghsAdjusted) {
-        knownBenchmarkSubtotal += cghsAdjusted.adjustedBenchmarkInr;
+      const quantity = input.quantities?.[idx] ?? 1;
+      const isProcedureOrSurgery = srv.category === 'procedure' || srv.category === 'surgery';
+      let defaultRole: SessionRole = 'primary';
+      if (isProcedureOrSurgery) {
+        if (procedureIndex === 1) defaultRole = 'second_same_session';
+        else if (procedureIndex >= 2) defaultRole = 'third_plus_same_session';
+        procedureIndex += 1;
       }
 
-      const mlPred = baseInr
-        ? predictCostRange({
-            baseCghsInr: baseInr,
-            cityTier: input.cityTier,
-            accreditation: input.accreditation,
-            ward: input.ward,
-            wardAdjusts: Boolean(srv.ward_adjusts),
-            isSecondaryProcedure: sessionRole !== 'primary',
-            complexityTier: input.complexityTier,
-            category: srv.category,
-          })
+      const sessionRole: SessionRole = input.sessionRoles?.[idx] ?? defaultRole;
+      const isOfficialCghs = Boolean(srv.cghs_code && srv.cghs_source_type === 'cghs_benchmark');
+
+      const baseInr = srv.cghs_base_inr !== null && srv.cghs_base_inr !== undefined
+        ? Number(srv.cghs_base_inr)
         : null;
+      const cghsAdjusted =
+        baseInr !== null && Number.isFinite(baseInr) && baseInr > 0
+          ? calculateCghsBenchmark({
+              baseTierXNabhSemiPrivateInr: baseInr,
+              cityTier: input.cityTier,
+              accreditation: input.accreditation,
+              ward: input.ward,
+              wardAdjusts: Boolean(srv.ward_adjusts),
+              superSpecialtyApplies: Boolean(srv.super_specialty_applies),
+              sessionRole,
+            })
+          : null;
+
+      if (cghsAdjusted) {
+        knownBenchmarkSubtotal += Math.round(cghsAdjusted.adjustedBenchmarkInr * quantity);
+      }
+
+      const mlPred =
+        baseInr !== null && Number.isFinite(baseInr) && baseInr > 0
+          ? predictCostRange({
+              baseCghsInr: baseInr,
+              cityTier: input.cityTier,
+              accreditation: input.accreditation,
+              ward: input.ward,
+              wardAdjusts: Boolean(srv.ward_adjusts),
+              isSecondaryProcedure: sessionRole !== 'primary',
+              complexityTier: input.complexityTier,
+              category: srv.category,
+            })
+          : null;
 
       if (mlPred) {
-        mlLowSum += mlPred.p10Inr;
-        mlExpectedSum += mlPred.p50Inr;
-        mlHighSum += mlPred.p90Inr;
+        mlLowSum += Math.round(mlPred.p10Inr * quantity);
+        mlExpectedSum += Math.round(mlPred.p50Inr * quantity);
+        mlHighSum += Math.round(mlPred.p90Inr * quantity);
       }
 
       const fPrice = facilityPriceMap.get(sId);
       if (fPrice) {
-        facilityMinSum += Number(fPrice.min_inr);
-        facilityExpectedSum += Number(fPrice.expected_inr);
-        facilityMaxSum += Number(fPrice.max_inr);
+        facilityMinSum += Math.round(Number(fPrice.min_inr) * quantity);
+        facilityExpectedSum += Math.round(Number(fPrice.expected_inr) * quantity);
+        facilityMaxSum += Math.round(Number(fPrice.max_inr) * quantity);
       } else {
         allFacilityPricesAvailable = false;
       }
@@ -143,16 +168,25 @@ export async function estimateCostsService(input: z.infer<typeof EstimateRequest
         standardName: srv.standard_name,
         standardNameHi: srv.standard_name_hi,
         category: srv.category,
+        quantity,
         wardAdjusts: Boolean(srv.ward_adjusts),
         sessionRole,
+        isOfficialCghs,
+        referenceSourceLabel: srv.cghs_source_label ?? null,
         cghsAdjusted,
-        mlRange: mlPred,
+        mlRange: mlPred
+          ? {
+              ...mlPred,
+              isSyntheticCalibrated: true,
+              disclaimer: 'Synthetic-trained ML cost-spread estimate — NOT a validated private-market hospital quotation.',
+            }
+          : null,
         facilityPrice: fPrice
           ? {
               status: 'available' as const,
-              minInr: Number(fPrice.min_inr),
-              expectedInr: Number(fPrice.expected_inr),
-              maxInr: Number(fPrice.max_inr),
+              minInr: Math.round(Number(fPrice.min_inr) * quantity),
+              expectedInr: Math.round(Number(fPrice.expected_inr) * quantity),
+              maxInr: Math.round(Number(fPrice.max_inr) * quantity),
               sourceType: fPrice.source_type,
               sourceLabel: fPrice.source_label,
               evidenceLevel: fPrice.evidence_level,
@@ -236,6 +270,9 @@ export async function estimateCostsService(input: z.infer<typeof EstimateRequest
 
   const unknownItemCount = extraExpenseChecklist.filter((e) => e.status === 'unknown').length;
 
+  const taxPct = input.taxPct ?? 0;
+  const discountInr = input.discountInr ?? 0;
+
   return {
     facility: facilityInfo,
     lineItems,
@@ -245,16 +282,18 @@ export async function estimateCostsService(input: z.infer<typeof EstimateRequest
       facilityQuotedSubtotal:
         input.facilityId && allFacilityPricesAvailable && lineItems.length > 0
           ? {
-              minInr: facilityMinSum,
-              expectedInr: facilityExpectedSum,
-              maxInr: facilityMaxSum,
+              minInr: applyTaxAndDiscount(facilityMinSum, taxPct, discountInr),
+              expectedInr: applyTaxAndDiscount(facilityExpectedSum, taxPct, discountInr),
+              maxInr: applyTaxAndDiscount(facilityMaxSum, taxPct, discountInr),
             }
           : null,
       mlEpisodeRange: {
-        low: mlLowSum,
-        expected: mlExpectedSum,
-        high: mlHighSum,
+        low: applyTaxAndDiscount(mlLowSum, taxPct, discountInr),
+        expected: applyTaxAndDiscount(mlExpectedSum, taxPct, discountInr),
+        high: applyTaxAndDiscount(mlHighSum, taxPct, discountInr),
       },
+      taxPct,
+      discountInr,
       unknownItemCount,
     },
     sourceDisclosure:

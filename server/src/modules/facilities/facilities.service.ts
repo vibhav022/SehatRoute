@@ -17,6 +17,112 @@ function parseUuidList(raw: string): string[] {
     .filter((s) => uuidRegex.test(s));
 }
 
+export interface ServicePriceObservationInput {
+  service_id: string;
+  standard_name?: string;
+  min_inr: unknown;
+  expected_inr: unknown;
+  max_inr: unknown;
+  evidence_level: unknown;
+  price_status: unknown;
+  applicability_scope?: unknown;
+  source_type?: unknown;
+  source_label?: unknown;
+  checked_date?: unknown;
+}
+
+const EVIDENCE_RANK: Record<'high' | 'medium' | 'low', number> = {
+  high: 3,
+  medium: 2,
+  low: 1,
+};
+
+/**
+ * Pure helper aggregating multi-service facility prices and per-service provenance.
+ * Sums min/expected/max across all priced services and preserves partial/unavailable states.
+ */
+export function aggregateFacilityServicePrices(
+  relevantServices: ServicePriceObservationInput[],
+  requestedServiceIds: string[]
+) {
+  const approvedPrices = relevantServices.filter(
+    (s) => s.price_status === 'approved' && s.expected_inr !== null && s.expected_inr !== undefined
+  );
+
+  const expectedCount =
+    requestedServiceIds.length > 0 ? requestedServiceIds.length : relevantServices.length;
+
+  let priceStatus: 'available' | 'partial' | 'unavailable' = 'unavailable';
+  if (approvedPrices.length > 0) {
+    priceStatus =
+      expectedCount > 0 && approvedPrices.length < expectedCount ? 'partial' : 'available';
+  }
+
+  const minInr =
+    approvedPrices.length > 0
+      ? approvedPrices.reduce((acc, p) => acc + Number(p.min_inr ?? p.expected_inr), 0)
+      : null;
+  const expectedInr =
+    approvedPrices.length > 0
+      ? approvedPrices.reduce((acc, p) => acc + Number(p.expected_inr), 0)
+      : null;
+  const maxInr =
+    approvedPrices.length > 0
+      ? approvedPrices.reduce((acc, p) => acc + Number(p.max_inr ?? p.expected_inr), 0)
+      : null;
+
+  let evidenceLevel: 'high' | 'medium' | 'low' | 'none' = 'none';
+  if (approvedPrices.length > 0) {
+    let minRank = 3;
+    for (const p of approvedPrices) {
+      const lv = String(p.evidence_level) as 'high' | 'medium' | 'low';
+      const r = EVIDENCE_RANK[lv] ?? 1;
+      if (r < minRank) minRank = r;
+    }
+    evidenceLevel = minRank === 3 ? 'high' : minRank === 2 ? 'medium' : 'low';
+  }
+
+  const distinctSources = new Set(
+    approvedPrices.map((p) => String(p.source_label ?? p.source_type ?? 'unknown'))
+  );
+
+  const firstPrice = approvedPrices[0];
+  const servicePrices = relevantServices.map((s) => {
+    const isApproved = s.price_status === 'approved' && s.expected_inr !== null;
+    return {
+      serviceId: s.service_id,
+      standardName: s.standard_name ?? 'Service',
+      status: isApproved ? ('available' as const) : ('unavailable' as const),
+      minInr: isApproved ? Number(s.min_inr) : null,
+      expectedInr: isApproved ? Number(s.expected_inr) : null,
+      maxInr: isApproved ? Number(s.max_inr) : null,
+      sourceType: isApproved ? (s.source_type as string) ?? null : null,
+      sourceLabel: isApproved ? (s.source_label as string) ?? null : null,
+      evidenceLevel: isApproved ? ((s.evidence_level as 'high' | 'medium' | 'low') ?? 'low') : 'none',
+      checkedDate: isApproved && s.checked_date ? String(s.checked_date).slice(0, 10) : null,
+      applicabilityScope: isApproved ? (s.applicability_scope as string) ?? null : null,
+    };
+  });
+
+  return {
+    status: priceStatus,
+    minInr,
+    expectedInr,
+    maxInr,
+    sourceType: distinctSources.size > 1 ? 'mixed' : (firstPrice?.source_type as string) ?? null,
+    sourceLabel:
+      distinctSources.size > 1
+        ? `Multiple sources (${distinctSources.size})`
+        : (firstPrice?.source_label as string) ?? null,
+    mixedSources: distinctSources.size > 1,
+    evidenceLevel,
+    checkedDate: firstPrice?.checked_date ? String(firstPrice.checked_date).slice(0, 10) : null,
+    applicabilityScope: (firstPrice?.applicability_scope as string) ?? null,
+    missingCount: Math.max(0, expectedCount - approvedPrices.length),
+    servicePrices,
+  };
+}
+
 export async function searchFacilitiesService(query: FacilitySearchQuery) {
   const serviceIds = parseUuidList(query.serviceIds);
   const conditions: string[] = [];
@@ -24,6 +130,9 @@ export async function searchFacilitiesService(query: FacilitySearchQuery) {
 
   if (!query.includePending) {
     conditions.push(`f.verification_status = 'verified'`);
+  }
+  if (!query.includeDemo) {
+    conditions.push(`f.is_demo_synthetic = FALSE`);
   }
   if (query.type !== 'all') {
     params.push(query.type);
@@ -154,54 +263,18 @@ export async function searchFacilitiesService(query: FacilitySearchQuery) {
           String(s.specialty).toLowerCase().includes(query.specialty.toLowerCase())
         );
 
-      const approvedPrices = relevantServices.filter(
-        (s) => s.price_status === 'approved' && s.expected_inr !== null
-      );
       const hasOutdated = relevantServices.some((s) => s.price_status === 'outdated');
-
-      let priceStatus: 'available' | 'partial' | 'unavailable' = 'unavailable';
-      if (approvedPrices.length > 0) {
-        priceStatus =
-          relevantServices.length > 0 && approvedPrices.length < relevantServices.length
-            ? 'partial'
-            : 'available';
-      }
-
-      const minInr =
-        approvedPrices.length > 0
-          ? Math.min(...approvedPrices.map((p) => Number(p.min_inr)))
-          : null;
-      const expectedInr =
-        approvedPrices.length > 0
-          ? approvedPrices.reduce((acc, p) => acc + Number(p.expected_inr), 0)
-          : null;
-      const maxInr =
-        approvedPrices.length > 0
-          ? Math.max(...approvedPrices.map((p) => Number(p.max_inr)))
-          : null;
-
-      const firstPrice = approvedPrices[0];
-      const evidenceLevel: 'high' | 'medium' | 'low' | 'none' = firstPrice
-        ? (firstPrice.evidence_level as 'high' | 'medium' | 'low')
-        : 'none';
+      const priceSummary = aggregateFacilityServicePrices(
+        relevantServices as unknown as ServicePriceObservationInput[],
+        serviceIds
+      );
 
       return {
         row: f,
         distanceKm,
         relevantServices,
         specialtyMatched,
-        priceSummary: {
-          status: priceStatus,
-          minInr,
-          expectedInr,
-          maxInr,
-          sourceType: (firstPrice?.source_type as string) ?? null,
-          sourceLabel: (firstPrice?.source_label as string) ?? null,
-          evidenceLevel,
-          checkedDate: firstPrice?.checked_date ? String(firstPrice.checked_date).slice(0, 10) : null,
-          applicabilityScope: (firstPrice?.applicability_scope as string) ?? null,
-          missingCount: Math.max(0, relevantServices.length - approvedPrices.length),
-        },
+        priceSummary,
         hasOutdated,
       };
     })
@@ -423,6 +496,10 @@ export async function searchDoctorsService(query: DoctorSearchQuery) {
 
   if (query.verifiedOnly) {
     conditions.push(`d.verification_status = 'verified'`);
+    conditions.push(`(f.id IS NULL OR f.verification_status = 'verified')`);
+  }
+  if (!query.includeDemo) {
+    conditions.push(`d.is_demo_synthetic = FALSE`);
   }
   if (query.facilityId) {
     params.push(query.facilityId);
@@ -447,6 +524,7 @@ export async function searchDoctorsService(query: DoctorSearchQuery) {
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const hasUserCoords = query.lat !== undefined && query.lng !== undefined;
 
   try {
     const res = await pool.query(
@@ -463,8 +541,33 @@ export async function searchDoctorsService(query: DoctorSearchQuery) {
       params
     );
 
+    let doctors = res.rows.map((row) => {
+      const fLat = typeof row.facility_lat === 'number' ? row.facility_lat : null;
+      const fLng = typeof row.facility_lng === 'number' ? row.facility_lng : null;
+      const distanceKm =
+        hasUserCoords && fLat !== null && fLng !== null
+          ? calculateDistanceKm(query.lat!, query.lng!, fLat, fLng)
+          : null;
+
+      return {
+        ...row,
+        distanceKm,
+      };
+    });
+
+    if (query.maxDistanceKm !== undefined && hasUserCoords) {
+      doctors = doctors.filter(
+        (d) => d.distanceKm !== null && d.distanceKm <= query.maxDistanceKm!
+      );
+    }
+
+    if (query.sortBy === 'distance' && hasUserCoords) {
+      doctors.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
+    }
+
     return {
-      doctors: res.rows,
+      doctors,
+      locationUsed: hasUserCoords,
       note: 'Specialty evidence and registration status do not imply a clinical quality ranking.',
     };
   } catch {

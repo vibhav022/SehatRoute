@@ -47,3 +47,18 @@ export function scrubPii(input: string): ScrubResult {
     redactionTypes: Array.from(typesSet),
   };
 }
+
+const PATIENT_HEADER_REGEX = /^((?:patient\s*name|name|mr\.\/mrs\.|uhid|mrn|ip\s*no|reg\.?\s*no)\s*[:\-]\s*)(.+)$/gim;
+
+/**
+ * Privacy-preserving text preprocessor for document text before AI calls.
+ * Strips personal identifiers and patient header lines while preserving
+ * medical measurements (mg/dL, g/dL, mmHg), units, reference ranges, and service names.
+ */
+export function preprocessDocumentTextForAi(rawText: string): ScrubResult {
+  const withHeaderRedacted = rawText.replace(
+    PATIENT_HEADER_REGEX,
+    (_m, prefix: string) => `${prefix}[REDACTED_PATIENT_ID]`
+  );
+  return scrubPii(withHeaderRedacted);
+}

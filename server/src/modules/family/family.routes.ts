@@ -47,6 +47,7 @@ familyRouter.get('/', async (req: Request, res: Response) => {
        JOIN users u ON u.id = fm.primary_user_id
        WHERE (fm.linked_user_id = $1 OR LOWER(fm.linked_email) = LOWER($2))
          AND fm.primary_user_id <> $1
+         AND fm.revoked_at IS NULL
          AND fm.share_status IN ('pending_consent', 'active')
        ORDER BY fm.created_at DESC`,
       [req.user!.id, req.user!.email]
@@ -54,7 +55,10 @@ familyRouter.get('/', async (req: Request, res: Response) => {
 
     const members = ownedRes.rows.map((m) => ({
       ...m,
-      sharedItems: sharedItemsRes.rows.filter((si) => si.family_member_id === m.id),
+      sharedItems:
+        m.revoked_at === null && (m.share_status === 'active' || m.share_status === 'dependent_managed')
+          ? sharedItemsRes.rows.filter((si) => si.family_member_id === m.id)
+          : [],
     }));
 
     res.json({ members, incomingInvites: invitesRes.rows });
@@ -168,6 +172,38 @@ familyRouter.patch('/:id/accept', async (req: Request, res: Response) => {
   });
 
   res.json({ member: m });
+});
+
+// PATCH /api/family/:id/reject (linked adult user explicitly rejects invite)
+familyRouter.patch('/:id/reject', async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const updated = await pool.query(
+    `UPDATE family_members SET
+       share_status = 'revoked',
+       revoked_at = NOW(),
+       updated_at = NOW()
+     WHERE id = $2
+       AND (linked_user_id = $1 OR LOWER(linked_email) = LOWER($3))
+       AND share_status = 'pending_consent'
+     RETURNING *`,
+    [req.user!.id, id, req.user!.email]
+  );
+
+  if (!updated.rowCount) {
+    res.status(404).json({ error: 'Pending family consent invite not found for your account' });
+    return;
+  }
+
+  await logAuditEvent({
+    actorUserId: req.user!.id,
+    actorRole: req.user!.role,
+    action: 'family.consent_rejected',
+    resourceType: 'family_member',
+    resourceId: id,
+    ipAddress: req.ip,
+  });
+
+  res.json({ member: updated.rows[0] });
 });
 
 // PATCH /api/family/:id/permissions (update scopes or revoke immediately)

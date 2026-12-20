@@ -3,6 +3,7 @@ import { hashPassword } from '../utils/password';
 import { seedPhase6 } from './seedPhase6';
 import { seedPhase7 } from './seedPhase7';
 import { seedPhase8 } from './seedPhase8';
+import { seedRealIndoreHospitals } from './seedRealIndoreHospitals';
 
 interface ServiceSeed {
   code: string;
@@ -476,6 +477,15 @@ async function seed(): Promise<void> {
       'Applies to CGHS-empanelled HCOs and eligible CGHS reimbursement claims only — NOT a universal private hospital ceiling.'
     );
 
+    const nonCghsRefSourceId = await upsertSource(
+      'historical_research',
+      'Reference Estimate (Non-CGHS Coded)',
+      null,
+      '2025-10-13',
+      '2025-10-13',
+      'Illustrative reference estimate only — no confirmed CGHS code on file; NOT an official CGHS benchmark.'
+    );
+
     const demoSourceId = await upsertSource(
       'demo_synthetic',
       'Synthetic Hackathon Demo Facility Price',
@@ -519,12 +529,15 @@ async function seed(): Promise<void> {
       const serviceId = res.rows[0].id as string;
       serviceIdByCode.set(s.code, serviceId);
 
-      // Idempotent CGHS benchmark observation (facility_id IS NULL)
+      // Only confirmed CGHS-coded services are inserted as official CGHS benchmarks;
+      // uncoded services use historical_research reference estimates.
+      const isOfficialCghs = Boolean(s.cghsCode);
+      const targetSourceId = isOfficialCghs ? cghsSourceId : nonCghsRefSourceId;
       const existingObs = await client.query(
         `SELECT id FROM price_observations
          WHERE facility_id IS NULL AND service_id = $1 AND price_source_id = $2
          LIMIT 1`,
-        [serviceId, cghsSourceId]
+        [serviceId, targetSourceId]
       );
       if (!existingObs.rowCount) {
         await client.query(
@@ -532,9 +545,20 @@ async function seed(): Promise<void> {
             (facility_id, service_id, price_source_id, city_tier, min_inr, expected_inr, max_inr,
              ward_scope, accreditation_scope, applicability_scope, cghs_eligible_assumed, evidence_level, status, notes)
            VALUES (NULL, $1, $2, 'X', $3, $3, $3, 'semi_private', 'nabh_nabl',
-                   'CGHS Tier X Metro / NABH / Semi-Private', TRUE, 'high', 'approved',
-                   'Official CGHS Oct 2025 base rate (notified 3 Oct 2025, effective 13 Oct 2025).')`,
-          [serviceId, cghsSourceId, s.cghsBaseInr]
+                   $4, $5, $6, 'approved', $7)`,
+          [
+            serviceId,
+            targetSourceId,
+            s.cghsBaseInr,
+            isOfficialCghs
+              ? 'CGHS Tier X Metro / NABH / Semi-Private'
+              : 'Reference Estimate (Non-CGHS Coded) / Tier X',
+            isOfficialCghs,
+            isOfficialCghs ? 'high' : 'medium',
+            isOfficialCghs
+              ? 'Official CGHS Oct 2025 base rate (notified 3 Oct 2025, effective 13 Oct 2025).'
+              : 'Non-CGHS reference estimate — no verified CGHS code on file.',
+          ]
         );
       }
     }
@@ -588,48 +612,55 @@ async function seed(): Promise<void> {
       }
     }
 
-    // 4. Demo Users (idempotent by email)
-    const upsertUser = async (
-      email: string,
-      fullName: string,
-      role: 'admin' | 'provider' | 'patient',
-      plainPassword: string,
-      linkedFacilityId: string | null
-    ): Promise<string> => {
-      const existing = await client.query('SELECT id FROM users WHERE email = $1', [email]);
-      if (existing.rowCount && existing.rowCount > 0) {
-        return existing.rows[0].id as string;
-      }
-      const inserted = await client.query(
-        `INSERT INTO users (email, password_hash, full_name, role, preferred_language, linked_facility_id)
-         VALUES ($1, $2, $3, $4, 'en', $5)
-         RETURNING id`,
-        [email, hashPassword(plainPassword), fullName, role, linkedFacilityId]
-      );
-      return inserted.rows[0].id as string;
-    };
+    // 4. Demo Users (explicitly disabled in production)
+    let adminUserId: string | null = null;
+    let providerUserId: string | null = null;
 
-    const adminUserId = await upsertUser(
-      'admin@sehatroute.demo',
-      'SehatRoute Demo Admin',
-      'admin',
-      'AdminDemo@2026',
-      null
-    );
-    const providerUserId = await upsertUser(
-      'provider@sehatroute.demo',
-      'Demo Hospital A Coordinator',
-      'provider',
-      'ProviderDemo@2026',
-      facilityIds[0]
-    );
-    await upsertUser(
-      'patient@sehatroute.demo',
-      'Aarav Demo Patient',
-      'patient',
-      'PatientDemo@2026',
-      null
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      const upsertUser = async (
+        email: string,
+        fullName: string,
+        role: 'admin' | 'provider' | 'patient',
+        plainPassword: string,
+        linkedFacilityId: string | null
+      ): Promise<string> => {
+        const existing = await client.query('SELECT id FROM users WHERE email = $1', [email]);
+        if (existing.rowCount && existing.rowCount > 0) {
+          return existing.rows[0].id as string;
+        }
+        const inserted = await client.query(
+          `INSERT INTO users (email, password_hash, full_name, role, preferred_language, linked_facility_id)
+           VALUES ($1, $2, $3, $4, 'en', $5)
+           RETURNING id`,
+          [email, hashPassword(plainPassword), fullName, role, linkedFacilityId]
+        );
+        return inserted.rows[0].id as string;
+      };
+
+      adminUserId = await upsertUser(
+        'admin@sehatroute.demo',
+        'SehatRoute Demo Admin',
+        'admin',
+        'AdminDemo@2026',
+        null
+      );
+      providerUserId = await upsertUser(
+        'provider@sehatroute.demo',
+        'Demo Hospital A Coordinator',
+        'provider',
+        'ProviderDemo@2026',
+        facilityIds[0]
+      );
+      await upsertUser(
+        'patient@sehatroute.demo',
+        'Aarav Demo Patient',
+        'patient',
+        'PatientDemo@2026',
+        null
+      );
+    } else {
+      console.log('[seed] NODE_ENV=production: skipping demo user account creation.');
+    }
 
     // 5. Demo Doctors
     for (const d of DEMO_DOCTORS) {
@@ -704,6 +735,7 @@ async function seed(): Promise<void> {
     await seedPhase6(client);
     await seedPhase7(client);
     await seedPhase8(client);
+    await seedRealIndoreHospitals(client);
 
     await client.query('COMMIT');
     console.log('[seed] Idempotent Phase 1 seed completed.');

@@ -18,7 +18,10 @@ export const EstimateRequestSchema = z.object({
       ])
     )
     .optional(),
-  travelEstimateInr: z.coerce.number().nonnegative().optional().nullable(),
+  travelEstimateInr: z.coerce.number().nonnegative().max(1_000_000).optional().nullable(),
+  quantities: z.array(z.coerce.number().int().min(1).max(100)).max(6).optional(),
+  taxPct: z.coerce.number().min(0).max(30).default(0),
+  discountInr: z.coerce.number().nonnegative().max(10_000_000).default(0),
 });
 
 export const RoomRentSimSchema = z.object({

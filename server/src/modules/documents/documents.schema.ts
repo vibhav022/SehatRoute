@@ -16,32 +16,90 @@ export const DemoPresetSchema = z.object({
   language: z.enum(['en', 'hi']).default('en'),
 });
 
-export const BillLineItemSchema = z.object({
-  id: z.string().min(1),
-  description: z.string().trim().min(1).max(240),
-  category: z.string().trim().max(60).optional().default('other'),
-  quantity: z.coerce.number().min(1).max(100).default(1),
-  unitAmountInr: z.coerce.number().nonnegative(),
-  totalAmountInr: z.coerce.number().nonnegative(),
-  confidence: z.number().min(0).max(1).optional().default(0.9),
-});
+const NullableTrimmedString = z
+  .string()
+  .trim()
+  .transform((s) => (s.length > 0 ? s : null))
+  .nullable()
+  .optional()
+  .transform((v) => v ?? null);
 
-export const PrescriptionItemSchema = z.object({
-  id: z.string().min(1),
-  itemType: z.enum(['test', 'procedure', 'medicine', 'followup']),
-  name: z.string().trim().min(1).max(200),
-  notes: z.string().trim().max(300).optional().default(''),
-  confidence: z.number().min(0).max(1).optional().default(0.9),
-});
+const NullableIsoDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD')
+  .nullable()
+  .optional()
+  .transform((v) => v ?? null);
 
-export const LabMetricSchema = z.object({
-  id: z.string().min(1),
-  testName: z.string().trim().min(1).max(160),
-  observedValue: z.string().trim().min(1).max(60),
-  unit: z.string().trim().max(40).optional().default(''),
-  refRange: z.string().trim().max(80).optional().default(''),
-  flag: z.enum(['normal', 'low', 'high', 'unknown']).default('unknown'),
-});
+const NullableNonNegativeNumber = z
+  .number()
+  .finite()
+  .min(0)
+  .nullable()
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+const NullableConfidence = z
+  .number()
+  .finite()
+  .min(0)
+  .max(1)
+  .nullable()
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+export const BillLineItemExtractSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    description: NullableTrimmedString,
+    category: NullableTrimmedString,
+    quantity: z
+      .number()
+      .finite()
+      .min(0)
+      .max(1000)
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? null : v)),
+    unitAmountInr: NullableNonNegativeNumber,
+    totalAmountInr: NullableNonNegativeNumber,
+    confidence: NullableConfidence,
+  })
+  .strict();
+
+export const PrescriptionItemExtractSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    itemType: z.enum(['test', 'procedure', 'medicine', 'followup', 'unknown']),
+    name: NullableTrimmedString,
+    strength: NullableTrimmedString,
+    dosage: NullableTrimmedString,
+    frequency: NullableTrimmedString,
+    duration: NullableTrimmedString,
+    route: NullableTrimmedString,
+    instructions: NullableTrimmedString,
+    notes: NullableTrimmedString,
+    confidence: NullableConfidence,
+  })
+  .strict();
+
+export const LabMetricExtractSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    testName: NullableTrimmedString,
+    observedValue: NullableTrimmedString,
+    unit: NullableTrimmedString,
+    refRange: NullableTrimmedString,
+    flag: z.enum(['normal', 'low', 'high', 'unknown']).default('unknown'),
+    confidence: NullableConfidence,
+  })
+  .strict()
+  .transform((m) => ({
+    ...m,
+    // Never label normal/low/high when observedValue or refRange is missing/unreadable
+    flag: m.observedValue && m.refRange ? m.flag : ('unknown' as const),
+  }));
 
 export const ApplicabilityContextSchema = z.object({
   billingContext: z
@@ -59,38 +117,58 @@ export const ConfirmDocumentSchema = z.object({
   applicabilityContext: ApplicabilityContextSchema.optional(),
 });
 
-// Gemini Multimodal Output Contracts
-export const GeminiBillExtractSchema = z.object({
-  lineItems: z.array(BillLineItemSchema).min(1),
-});
+// Strict Gemini Multimodal Output Contracts (no fabricated defaults, extra fields rejected)
+export const GeminiBillExtractSchema = z
+  .object({
+    facilityName: NullableTrimmedString,
+    invoiceNumber: NullableTrimmedString,
+    invoiceDate: NullableIsoDate,
+    taxInr: NullableNonNegativeNumber,
+    lineItems: z.array(BillLineItemExtractSchema),
+  })
+  .strict();
 
-export const GeminiRxExtractSchema = z.object({
-  prescriptionItems: z.array(PrescriptionItemSchema).min(1),
-});
+export const GeminiRxExtractSchema = z
+  .object({
+    patientName: NullableTrimmedString,
+    doctorName: NullableTrimmedString,
+    prescriptionDate: NullableIsoDate,
+    prescriptionItems: z.array(PrescriptionItemExtractSchema),
+  })
+  .strict();
 
-export const GeminiLabExtractSchema = z.object({
-  labMetrics: z.array(LabMetricSchema).min(1),
-  summaryEn: z.string().min(10).max(800),
-  summaryHi: z.string().min(10).max(800),
-  questionsForDoctorEn: z.array(z.string().min(3)).min(1).max(5),
-  questionsForDoctorHi: z.array(z.string().min(3)).min(1).max(5),
-});
+export const GeminiLabExtractSchema = z
+  .object({
+    patientName: NullableTrimmedString,
+    labName: NullableTrimmedString,
+    reportDate: NullableIsoDate,
+    labMetrics: z.array(LabMetricExtractSchema),
+    summaryEn: NullableTrimmedString,
+    summaryHi: NullableTrimmedString,
+    questionsForDoctorEn: z.array(z.string().trim().min(3)).max(5).default([]),
+    questionsForDoctorHi: z.array(z.string().trim().min(3)).max(5).default([]),
+  })
+  .strict();
 
 export const BILL_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
+    facilityName: { type: ['string', 'null'] },
+    invoiceNumber: { type: ['string', 'null'] },
+    invoiceDate: { type: ['string', 'null'] },
+    taxInr: { type: ['number', 'null'] },
     lineItems: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
           id: { type: 'string' },
-          description: { type: 'string' },
-          category: { type: 'string' },
-          quantity: { type: 'number' },
-          unitAmountInr: { type: 'number' },
-          totalAmountInr: { type: 'number' },
-          confidence: { type: 'number' },
+          description: { type: ['string', 'null'] },
+          category: { type: ['string', 'null'] },
+          quantity: { type: ['number', 'null'] },
+          unitAmountInr: { type: ['number', 'null'] },
+          totalAmountInr: { type: ['number', 'null'] },
+          confidence: { type: ['number', 'null'] },
         },
         required: ['id', 'description', 'quantity', 'unitAmountInr', 'totalAmountInr'],
       },
@@ -102,16 +180,25 @@ export const BILL_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
 export const RX_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
+    patientName: { type: ['string', 'null'] },
+    doctorName: { type: ['string', 'null'] },
+    prescriptionDate: { type: ['string', 'null'] },
     prescriptionItems: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
           id: { type: 'string' },
-          itemType: { type: 'string', enum: ['test', 'procedure', 'medicine', 'followup'] },
-          name: { type: 'string' },
-          notes: { type: 'string' },
-          confidence: { type: 'number' },
+          itemType: { type: 'string', enum: ['test', 'procedure', 'medicine', 'followup', 'unknown'] },
+          name: { type: ['string', 'null'] },
+          strength: { type: ['string', 'null'] },
+          dosage: { type: ['string', 'null'] },
+          frequency: { type: ['string', 'null'] },
+          duration: { type: ['string', 'null'] },
+          route: { type: ['string', 'null'] },
+          instructions: { type: ['string', 'null'] },
+          notes: { type: ['string', 'null'] },
+          confidence: { type: ['number', 'null'] },
         },
         required: ['id', 'itemType', 'name'],
       },
@@ -123,25 +210,29 @@ export const RX_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
 export const LAB_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
+    patientName: { type: ['string', 'null'] },
+    labName: { type: ['string', 'null'] },
+    reportDate: { type: ['string', 'null'] },
     labMetrics: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
           id: { type: 'string' },
-          testName: { type: 'string' },
-          observedValue: { type: 'string' },
-          unit: { type: 'string' },
-          refRange: { type: 'string' },
+          testName: { type: ['string', 'null'] },
+          observedValue: { type: ['string', 'null'] },
+          unit: { type: ['string', 'null'] },
+          refRange: { type: ['string', 'null'] },
           flag: { type: 'string', enum: ['normal', 'low', 'high', 'unknown'] },
+          confidence: { type: ['number', 'null'] },
         },
         required: ['id', 'testName', 'observedValue', 'flag'],
       },
     },
-    summaryEn: { type: 'string' },
-    summaryHi: { type: 'string' },
+    summaryEn: { type: ['string', 'null'] },
+    summaryHi: { type: ['string', 'null'] },
     questionsForDoctorEn: { type: 'array', items: { type: 'string' } },
     questionsForDoctorHi: { type: 'array', items: { type: 'string' } },
   },
-  required: ['labMetrics', 'summaryEn', 'summaryHi', 'questionsForDoctorEn', 'questionsForDoctorHi'],
+  required: ['labMetrics'],
 };

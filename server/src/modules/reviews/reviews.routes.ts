@@ -32,6 +32,9 @@ reviewsRouter.get('/facility/:facilityId', async (req: Request, res: Response) =
 
     res.json({
       count,
+      insufficientVerifiedReviews: count === 0,
+      availabilityNote:
+        count === 0 ? 'Insufficient verified reviews — aggregate rating unavailable.' : null,
       averages: {
         appointment: avg('appointment_rating'),
         communication: avg('communication_rating'),
@@ -89,8 +92,10 @@ reviewsRouter.post('/', requireAuth, async (req: Request, res: Response) => {
   }
 
   const consultRes = await pool.query(
-    `SELECT id, facility_id, doctor_id, status FROM consultation_requests
-     WHERE id = $1 AND patient_user_id = $2 LIMIT 1`,
+    `SELECT cr.id, cr.facility_id, cr.doctor_id, cr.status, d.user_id AS doctor_user_id
+     FROM consultation_requests cr
+     LEFT JOIN doctors d ON d.id = cr.doctor_id
+     WHERE cr.id = $1 AND cr.patient_user_id = $2 LIMIT 1`,
     [consultId, req.user!.id]
   );
 
@@ -103,6 +108,25 @@ reviewsRouter.post('/', requireAuth, async (req: Request, res: Response) => {
   }
 
   const consult = consultRes.rows[0];
+  if (consult.doctor_user_id && consult.doctor_user_id === req.user!.id) {
+    res.status(403).json({
+      error: 'SELF_REVIEW_NOT_ALLOWED',
+      message: 'Providers cannot review their own consultations.',
+    });
+    return;
+  }
+
+  const existingReview = await pool.query(
+    `SELECT id FROM reviews WHERE consultation_request_id = $1 LIMIT 1`,
+    [consult.id]
+  );
+  if (existingReview.rowCount && existingReview.rowCount > 0) {
+    res.status(409).json({
+      error: 'DUPLICATE_REVIEW',
+      message: 'A review has already been submitted for this consultation.',
+    });
+    return;
+  }
   const check = validateReviewSubmission(req.body, consult.status);
   if (!check.ok) {
     res.status(check.code === 'VERIFIED_VISIT_REQUIRED' ? 403 : 400).json({

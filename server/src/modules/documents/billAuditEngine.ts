@@ -30,6 +30,10 @@ export interface BillLineItemInput {
 
 export interface ServiceBenchmarkCatalogRow {
   id: string;
+  cghs_code?: string | null;
+  source_type?: string | null;
+  source_label?: string | null;
+  effective_date?: string | null;
   standard_name: string;
   standard_name_hi?: string | null;
   synonyms_json?: unknown;
@@ -39,15 +43,24 @@ export interface ServiceBenchmarkCatalogRow {
 }
 
 export interface AuditedLineItem extends BillLineItemInput {
+  arithmeticCheck: {
+    valid: boolean;
+    expectedTotalInr: number;
+    deltaInr: number;
+    note: string | null;
+  };
   bundledRuleFlag: {
     flagged: boolean;
-    scope: 'CGHS_BENEFICIARY_RULE' | 'SEPARATELY_CHARGEABLE_PERSONAL' | null;
+    scope: 'CGHS_BENEFICIARY_RULE' | 'PRIVATE_ITEMIZATION_TIP' | 'SEPARATELY_CHARGEABLE_PERSONAL' | null;
     reason: string | null;
   };
   nppaCheck: NppaCheckResult;
   cghsMatch: {
-    matchStatus: 'matched' | 'unsupported_no_benchmark';
+    matchStatus: 'matched' | 'reference_estimate_only' | 'unsupported_no_benchmark';
+    isOfficialCghs: boolean;
     matchedServiceName: string | null;
+    sourceName: string | null;
+    effectiveDate: string | null;
     confidence: number;
     adjustedBenchmarkInr: number | null;
     diffInr: number | null;
@@ -64,12 +77,15 @@ export interface AuditedLineItem extends BillLineItemInput {
 
 export interface BillAuditReport {
   applicabilityContext: ApplicabilityContext;
+  billingContextLabel: string;
   applicabilityBanner: string;
   summary: {
     totalQuotedInr: number;
     matchedBenchmarkSubtotalInr: number;
     matchedItemsCount: number;
     unmatchedItemsCount: number;
+    manualVerificationItemsCount: number;
+    arithmeticWarningsCount: number;
     nppaFlagsCount: number;
     cghsBundledWarningsCount: number;
   };
@@ -149,11 +165,31 @@ export function runBillAudit(
   let matchedBenchmarkSubtotalInr = 0;
   let matchedItemsCount = 0;
   let unmatchedItemsCount = 0;
+  let manualVerificationItemsCount = 0;
+  let arithmeticWarningsCount = 0;
   let nppaFlagsCount = 0;
   let cghsBundledWarningsCount = 0;
 
   const auditedItems: AuditedLineItem[] = items.map((item) => {
     totalQuotedInr += item.totalAmountInr;
+
+    // Step 0: Quantity × Unit Rate arithmetic validation
+    const qty = Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 1;
+    const unitAmt = Number.isFinite(item.unitAmountInr) && item.unitAmountInr >= 0 ? item.unitAmountInr : 0;
+    const expectedTotalInr = Math.round(qty * unitAmt * 100) / 100;
+    const arithDelta = Math.round((item.totalAmountInr - expectedTotalInr) * 100) / 100;
+    const arithValid = Math.abs(arithDelta) <= 1;
+    if (!arithValid) {
+      arithmeticWarningsCount += 1;
+    }
+    const arithmeticCheck: AuditedLineItem['arithmeticCheck'] = {
+      valid: arithValid,
+      expectedTotalInr,
+      deltaInr: arithDelta,
+      note: arithValid
+        ? null
+        : `Line total ₹${item.totalAmountInr.toLocaleString('en-IN')} differs from ${qty} × ₹${unitAmt.toLocaleString('en-IN')} (₹${expectedTotalInr.toLocaleString('en-IN')}) — verify arithmetic with billing desk.`,
+    };
 
     // Step A: Bundled / Prohibited separate charge check
     let bundledRuleFlag: AuditedLineItem['bundledRuleFlag'] = {
@@ -168,7 +204,8 @@ export function runBillAudit(
         scope: 'SEPARATELY_CHARGEABLE_PERSONAL',
         reason: 'Personal non-medical item (separately chargeable).',
       };
-    } else {
+    } else if (context.billingContext === 'cghs_beneficiary_empanelled') {
+      // Apply CGHS beneficiary-specific bundled-item warnings ONLY when CGHS context is confirmed
       const hit = BUNDLED_CGHS_PATTERNS.find((p) => p.regex.test(item.description));
       if (hit) {
         cghsBundledWarningsCount += 1;
@@ -178,22 +215,29 @@ export function runBillAudit(
           reason: hit.reason,
         };
       }
+    } else if (/\b(consumables? kit|procedure kit|surgical kit lump)\b/i.test(item.description)) {
+      bundledRuleFlag = {
+        flagged: true,
+        scope: 'PRIVATE_ITEMIZATION_TIP',
+        reason:
+          'Vague lump-sum kit line — request an itemized breakup of consumables from the billing desk.',
+      };
     }
 
-    // Step B: NPPA Legal Cap Check
+    // Step B: NPPA Legal Cap Check (count only confirmed above-cap items in nppaFlagsCount;
+    // ambiguous variants go to manual verification instead of being flagged as legal violations)
     const nppaCheck = checkNppaCeiling(item.description, item.unitAmountInr, item.quantity);
-    if (
-      nppaCheck.status === 'exceeds_excl_gst_check_invoice' ||
-      nppaCheck.status === 'ambiguous_variant'
-    ) {
+    if (nppaCheck.status === 'exceeds_excl_gst_check_invoice') {
       nppaFlagsCount += 1;
     }
 
-    // Step C: Conservative CGHS Oct 2025 Benchmark Matcher
+    // Step C: Conservative CGHS Oct 2025 Benchmark Matcher (reject 0, negative, or NaN benchmarks)
     let bestSvc: ServiceBenchmarkCatalogRow | null = null;
     let bestScore = 0;
     for (const svc of catalog) {
-      if (svc.cghs_base_inr === null) continue;
+      if (svc.cghs_base_inr === null || !Number.isFinite(svc.cghs_base_inr) || svc.cghs_base_inr <= 0) {
+        continue;
+      }
       const sc = scoreServiceMatch(item.description, svc);
       if (sc > bestScore) {
         bestScore = sc;
@@ -201,15 +245,20 @@ export function runBillAudit(
       }
     }
 
-    if (!bestSvc || bestScore < 0.55 || bestSvc.cghs_base_inr === null) {
+    if (!bestSvc || bestScore < 0.55 || bestSvc.cghs_base_inr === null || bestSvc.cghs_base_inr <= 0) {
       unmatchedItemsCount += 1;
+      manualVerificationItemsCount += 1;
       return {
         ...item,
+        arithmeticCheck,
         bundledRuleFlag,
         nppaCheck,
         cghsMatch: {
           matchStatus: 'unsupported_no_benchmark',
+          isOfficialCghs: false,
           matchedServiceName: null,
+          sourceName: null,
+          effectiveDate: null,
           confidence: Math.round(bestScore * 100) / 100,
           adjustedBenchmarkInr: null,
           diffInr: null,
@@ -219,6 +268,10 @@ export function runBillAudit(
         },
       };
     }
+
+    const isOfficialCghs = Boolean(
+      bestSvc.cghs_code && (bestSvc.source_type === 'cghs_benchmark' || !bestSvc.source_type)
+    );
 
     const cghsRes = calculateCghsBenchmark({
       baseTierXNabhSemiPrivateInr: bestSvc.cghs_base_inr,
@@ -245,23 +298,60 @@ export function runBillAudit(
       comparisonBand = 'significantly_above';
     }
 
-    matchedItemsCount += 1;
-    matchedBenchmarkSubtotalInr += benchInr;
+    if (isOfficialCghs) {
+      matchedItemsCount += 1;
+      matchedBenchmarkSubtotalInr += benchInr;
+    } else {
+      unmatchedItemsCount += 1;
+      manualVerificationItemsCount += 1;
+    }
+
+    if (
+      isOfficialCghs &&
+      (!arithValid ||
+        bundledRuleFlag.flagged ||
+        nppaCheck.status === 'exceeds_excl_gst_check_invoice' ||
+        nppaCheck.status === 'ambiguous_variant')
+    ) {
+      manualVerificationItemsCount += 1;
+    }
+
+    const refLabel = isOfficialCghs
+      ? `CGHS Tier-${context.cityTier} reference`
+      : `Non-CGHS reference estimate`;
 
     const note =
       diffInr > 0
-        ? `₹${diffInr.toLocaleString('en-IN')} above CGHS Tier-${context.cityTier} reference (${multiple}×). CGHS rates apply to CGHS-empanelled claims, NOT private cash ceilings — ask the desk for inclusions/exclusions.`
+        ? `₹${diffInr.toLocaleString('en-IN')} above ${refLabel} (${multiple}×). ${
+            isOfficialCghs
+              ? 'CGHS rates apply to CGHS-empanelled claims, NOT private cash ceilings — ask the desk for inclusions/exclusions.'
+              : 'No official CGHS code on file; shown as illustrative reference only.'
+          }`
         : comparisonBand === 'below_possible_unbundled'
-        ? `Below CGHS reference (${multiple}×) — confirm if surgeon, OT, or room charges are billed separately.`
-        : `At or below CGHS Tier-${context.cityTier} reference (${multiple}×).`;
+        ? `Below ${refLabel} (${multiple}×) — confirm if surgeon, OT, or room charges are billed separately.`
+        : `At or below ${refLabel} (${multiple}×).`;
+
+    const resolvedSourceName =
+      bestSvc.source_label && bestSvc.source_label.trim().length > 0
+        ? bestSvc.source_label.trim()
+        : isOfficialCghs
+        ? 'CGHS Benchmark (Source Label Unavailable)'
+        : 'Reference Estimate (Non-CGHS Coded)';
+
+    const rawEffective = bestSvc.effective_date?.trim() ?? '';
+    const resolvedEffectiveDate = rawEffective.length >= 10 ? rawEffective.slice(0, 10) : null;
 
     return {
       ...item,
+      arithmeticCheck,
       bundledRuleFlag,
       nppaCheck,
       cghsMatch: {
-        matchStatus: 'matched',
+        matchStatus: isOfficialCghs ? 'matched' : 'reference_estimate_only',
+        isOfficialCghs,
         matchedServiceName: bestSvc.standard_name,
+        sourceName: resolvedSourceName,
+        effectiveDate: resolvedEffectiveDate,
         confidence: Math.round(bestScore * 100) / 100,
         adjustedBenchmarkInr: benchInr,
         diffInr,
@@ -280,7 +370,18 @@ export function runBillAudit(
     'कृपया कमरे का किराया, सर्जन शुल्क, ओटी चार्ज, जांच और कंज्यूमेबल्स का अलग-अलग विस्तृत विवरण (itemized breakup) दें।',
   ];
 
-  if (nppaFlagsCount > 0) {
+  if (arithmeticWarningsCount > 0) {
+    questionsEn.push(
+      'One or more line totals do not match Quantity × Unit Rate — please verify the arithmetic with the billing desk.'
+    );
+    questionsHi.push(
+      'एक या अधिक पंक्तियों का कुल योग (Quantity × Unit Rate) मेल नहीं खा रहा है — कृपया बिलिंग डेस्क से गणना की पुष्टि करें।'
+    );
+  }
+  if (
+    nppaFlagsCount > 0 ||
+    auditedItems.some((a) => a.nppaCheck.status === 'ambiguous_variant')
+  ) {
     questionsEn.push(
       'For stents/implants: please attach the manufacturer invoice, Brand/Model/Batch sticker, and pre-GST vs GST split under NPPA ceiling rules.'
     );
@@ -305,8 +406,16 @@ export function runBillAudit(
     );
   }
 
+  const billingContextLabels: Record<BillingContext, string> = {
+    cghs_beneficiary_empanelled: 'CGHS Beneficiary (Empanelled HCO)',
+    private_cash: 'Private Cash (Reference Comparison Only)',
+    private_insurance: 'Private Insurance (Reference Comparison Only)',
+    unsure: 'Billing Context Unsure (Reference Comparison Only)',
+  };
+
   return {
     applicabilityContext: context,
+    billingContextLabel: billingContextLabels[context.billingContext],
     applicabilityBanner:
       context.billingContext === 'cghs_beneficiary_empanelled'
         ? 'CGHS Empanelled Claim Context: CGHS Oct 2025 package and bundled-item rules apply.'
@@ -316,6 +425,8 @@ export function runBillAudit(
       matchedBenchmarkSubtotalInr: Math.round(matchedBenchmarkSubtotalInr),
       matchedItemsCount,
       unmatchedItemsCount,
+      manualVerificationItemsCount,
+      arithmeticWarningsCount,
       nppaFlagsCount,
       cghsBundledWarningsCount,
     },

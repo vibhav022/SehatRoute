@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { checkDbConnection } from './config/db';
 import { env } from './config/env';
-import { attachSessionUser } from './middleware/auth';
+import { attachSessionUser, SESSION_COOKIE_NAME } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
 import { adminRouter } from './modules/admin/admin.routes';
 import { assistanceRouter, schemesRouter } from './modules/assistance/assistance.routes';
@@ -50,6 +50,22 @@ app.use(
 );
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
+
+// CSRF defense-in-depth for cookie-authenticated state-changing requests
+app.use((req, res, next) => {
+  const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+  const hasSessionCookie = Boolean(req.cookies?.[SESSION_COOKIE_NAME]);
+  const origin = req.get('origin');
+  if (isMutation && hasSessionCookie && origin && origin !== env.CLIENT_ORIGIN) {
+    res.status(403).json({
+      error: 'CSRF_ORIGIN_MISMATCH',
+      message: 'Cross-origin state-changing request with session cookie rejected.',
+    });
+    return;
+  }
+  next();
+});
+
 app.use(attachSessionUser);
 
 // Health check works cleanly even before PostgreSQL is provisioned
@@ -95,6 +111,10 @@ app.use((_req, res) => {
 
 app.use(errorHandler);
 
-app.listen(env.PORT, () => {
-  console.log(`SehatRoute API server listening on http://localhost:${env.PORT}`);
-});
+export { app };
+
+if (require.main === module) {
+  app.listen(env.PORT, () => {
+    console.log(`SehatRoute API server listening on http://localhost:${env.PORT}`);
+  });
+}

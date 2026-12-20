@@ -98,7 +98,7 @@ consultsRouter.post(
       await client.query('BEGIN');
 
       const slotRes = await client.query(
-        `SELECT cs.*, d.facility_id
+        `SELECT cs.*, d.facility_id, d.user_id AS doctor_user_id
          FROM consultation_slots cs
          JOIN doctors d ON d.id = cs.doctor_id
          WHERE cs.id = $1 AND cs.status = 'open'
@@ -113,6 +113,14 @@ consultsRouter.post(
       }
 
       const slot = slotRes.rows[0];
+      if (slot.doctor_user_id && slot.doctor_user_id === req.user!.id) {
+        await client.query('ROLLBACK');
+        res.status(400).json({
+          error: 'SELF_BOOKING_NOT_ALLOWED',
+          message: 'Cannot book a consultation slot with your own provider profile.',
+        });
+        return;
+      }
       await client.query(
         `UPDATE consultation_slots SET status = 'booked', is_booked = TRUE WHERE id = $1`,
         [slot.id]
@@ -252,6 +260,80 @@ consultsRouter.patch('/:id/cancel', requireAuth, async (req: Request, res: Respo
 
     await client.query('COMMIT');
     res.json({ request: cr });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+// PATCH /api/consultations/:id/reschedule
+consultsRouter.patch('/:id/reschedule', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const newSlotId = typeof req.body?.slotId === 'string' ? req.body.slotId.trim() : '';
+  if (!newSlotId) {
+    res.status(400).json({ error: 'New slotId is required to reschedule.' });
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existingRes = await client.query(
+      `SELECT * FROM consultation_requests
+       WHERE id = $1 AND patient_user_id = $2
+         AND status IN ('requested', 'accepted', 'pending', 'confirmed', 'rescheduled')
+       FOR UPDATE`,
+      [id, req.user!.id]
+    );
+    if (!existingRes.rowCount) {
+      await client.query('ROLLBACK');
+      res.status(404).json({ error: 'Reschedulable consultation request not found' });
+      return;
+    }
+
+    const existing = existingRes.rows[0];
+    const newSlotRes = await client.query(
+      `SELECT cs.*, d.facility_id, d.user_id AS doctor_user_id
+       FROM consultation_slots cs
+       JOIN doctors d ON d.id = cs.doctor_id
+       WHERE cs.id = $1 AND cs.status = 'open'
+       FOR UPDATE`,
+      [newSlotId]
+    );
+    if (!newSlotRes.rowCount) {
+      await client.query('ROLLBACK');
+      res.status(409).json({ error: 'Selected new slot is no longer open' });
+      return;
+    }
+
+    const newSlot = newSlotRes.rows[0];
+    if (existing.slot_id) {
+      await client.query(
+        `UPDATE consultation_slots SET status = 'open', is_booked = FALSE WHERE id = $1`,
+        [existing.slot_id]
+      );
+    }
+    await client.query(
+      `UPDATE consultation_slots SET status = 'booked', is_booked = TRUE WHERE id = $1`,
+      [newSlot.id]
+    );
+
+    const updated = await client.query(
+      `UPDATE consultation_requests SET
+         slot_id = $1,
+         doctor_id = $2,
+         facility_id = $3,
+         status = 'rescheduled',
+         updated_at = NOW()
+       WHERE id = $4
+       RETURNING *`,
+      [newSlot.id, newSlot.doctor_id, newSlot.facility_id, id]
+    );
+
+    await client.query('COMMIT');
+    res.json({ request: updated.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;

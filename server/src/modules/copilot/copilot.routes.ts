@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { pool } from '../../config/db';
 import { env } from '../../config/env';
 import { validateBody } from '../../middleware/validate';
+import { checkUserAiProcessingConsent } from '../../services/aiConsent';
 import { logAuditEvent } from '../../services/audit';
 import { scrubPii } from '../../services/piiScrubber';
 import { generateSessionToken, hashSessionToken } from '../../utils/password';
@@ -13,7 +14,11 @@ import {
   SaveLocationSchema,
   SendMessageSchema,
 } from './copilot.schema';
-import { matchServicesInDb, runGeminiExtraction } from './copilot.service';
+import {
+  matchServicesInDb,
+  runFallbackExtraction,
+  runGeminiExtraction,
+} from './copilot.service';
 import { checkEmergencyRedFlags } from './emergencyRules';
 
 export const copilotRouter = Router();
@@ -198,11 +203,22 @@ copilotRouter.post(
     // Step 2: Scrub PII before any AI call or persistence
     const scrub = scrubPii(body.message);
 
-    // Step 3: Call Gemini (with deterministic rule fallback if unconfigured/rate-limited/error)
-    const { extraction, aiMode, fallbackReason } = await runGeminiExtraction(
-      scrub.scrubbedText,
-      body.language
-    );
+    // Step 3: Enforce ai_processing consent before calling external Gemini
+    let aiAllowed = false;
+    if (req.user) {
+      const consent = await checkUserAiProcessingConsent(req.user.id);
+      aiAllowed = consent.granted;
+    } else {
+      aiAllowed = body.aiConsentGranted === true;
+    }
+
+    const { extraction, aiMode, fallbackReason } = aiAllowed
+      ? await runGeminiExtraction(scrub.scrubbedText, body.language)
+      : {
+          extraction: runFallbackExtraction(scrub.scrubbedText, body.language),
+          aiMode: 'fallback' as const,
+          fallbackReason: 'External AI processing consent not granted; used local deterministic rules.',
+        };
 
     // Step 4: Match against real PostgreSQL services table
     const { services: matchedServices, dbAvailable } = await matchServicesInDb(

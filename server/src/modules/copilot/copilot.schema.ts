@@ -36,6 +36,7 @@ export const SendMessageSchema = z.object({
   inputMethod: z.enum(['text', 'voice']).default('text'),
   language: z.enum(['en', 'hi']).default('en'),
   location: LocationPayloadSchema.optional(),
+  aiConsentGranted: z.boolean().optional(),
 });
 
 export const SaveLocationSchema = z.object({

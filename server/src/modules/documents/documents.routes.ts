@@ -1,8 +1,12 @@
-import { Request, Response, Router } from 'express';
+import { NextFunction, Request, Response, Router } from 'express';
 import multer from 'multer';
 import { pool } from '../../config/db';
 import { requireAuth } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
+import {
+  checkUserAiConsent,
+  getRequiredAiPurposeForDocType,
+} from '../../services/aiConsent';
 import { logAuditEvent } from '../../services/audit';
 import {
   createDownloadToken,
@@ -18,6 +22,7 @@ import {
   DocTypeSchema,
 } from './documents.schema';
 import {
+  executePendingDocumentAiJob,
   extractDocumentWithAiOrFallback,
   getDemoPresetPayload,
   loadBenchmarkCatalog,
@@ -29,6 +34,31 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
 });
+
+function handleUploadSingle(req: Request, res: Response, next: NextFunction): void {
+  upload.single('file')(req, res, (err: unknown) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({
+        error: 'FILE_TOO_LARGE',
+        message: 'Uploaded file exceeds the 10 MB size limit.',
+      });
+      return;
+    }
+    res.status(400).json({
+      error: 'UPLOAD_ERROR',
+      message: 'Invalid file upload request.',
+    });
+  });
+}
+
+function sanitizeDocumentRow(row: Record<string, unknown>): Record<string, unknown> {
+  const { storage_key: _omitted, ...safe } = row;
+  return safe;
+}
 
 // GET /api/documents/download (HMAC token + owner check; placed before /:id)
 // Also support /api/documents/:id/download below
@@ -80,7 +110,7 @@ documentsRouter.get('/', async (req: Request, res: Response) => {
 });
 
 // POST /api/documents/upload
-documentsRouter.post('/upload', upload.single('file'), async (req: Request, res: Response) => {
+documentsRouter.post('/upload', handleUploadSingle, async (req: Request, res: Response) => {
   if (!req.file) {
     res.status(400).json({ error: 'No file uploaded' });
     return;
@@ -149,9 +179,62 @@ documentsRouter.post(
       ]
     );
 
-    res.status(201).json({ document: inserted.rows[0] });
+    res.status(201).json({ document: sanitizeDocumentRow(inserted.rows[0]) });
   }
 );
+
+// POST /api/documents/:id/jobs (enqueue tracked AI job; requires active purpose consent)
+documentsRouter.post('/:id/jobs', async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const docRes = await pool.query(
+    `SELECT id, doc_type FROM documents WHERE id = $1 AND user_id = $2 LIMIT 1`,
+    [id, req.user!.id]
+  );
+  if (!docRes.rowCount) {
+    res.status(404).json({ error: 'Document not found' });
+    return;
+  }
+
+  const requiredPurpose = getRequiredAiPurposeForDocType(docRes.rows[0].doc_type as string);
+  const consent = await checkUserAiConsent(req.user!.id, requiredPurpose);
+  if (!consent.granted) {
+    res.status(403).json({
+      error: 'AI_CONSENT_REQUIRED',
+      code: 'consent_required',
+      requiredPurpose,
+      message: consent.reason,
+      manualEntryAllowed: true,
+    });
+    return;
+  }
+
+  const jobRes = await pool.query(
+    `INSERT INTO document_ai_jobs (document_id, user_id, purpose, status)
+     VALUES ($1, $2, $3, 'pending')
+     RETURNING id, document_id, purpose, status, created_at`,
+    [id, req.user!.id, requiredPurpose]
+  );
+  res.status(201).json({ job: jobRes.rows[0] });
+});
+
+// POST /api/documents/jobs/:jobId/run (rechecks active consent at execution time)
+documentsRouter.post('/jobs/:jobId/run', async (req: Request, res: Response) => {
+  const jobId = String(req.params.jobId);
+  const result = await executePendingDocumentAiJob(jobId, req.user!.id);
+  if (!result.ok) {
+    res.status(result.statusCode).json({
+      error: result.error,
+      code: result.code,
+      ...(result.jobStatus ? { jobStatus: result.jobStatus } : {}),
+      message: result.message,
+    });
+    return;
+  }
+  res.json({
+    jobStatus: result.jobStatus,
+    document: sanitizeDocumentRow(result.document),
+  });
+});
 
 // POST /api/documents/:id/analyze
 documentsRouter.post('/:id/analyze', async (req: Request, res: Response) => {
@@ -167,7 +250,22 @@ documentsRouter.post('/:id/analyze', async (req: Request, res: Response) => {
 
   const doc = docRes.rows[0];
   if (doc.is_demo_sample && doc.extracted_json) {
-    res.json({ document: doc });
+    res.json({ document: sanitizeDocumentRow(doc) });
+    return;
+  }
+
+  // Enforce explicit purpose-specific AI consent BEFORE reading/sending document to Gemini
+  // (never trusts any consent flag supplied in request body)
+  const requiredPurpose = getRequiredAiPurposeForDocType(doc.doc_type as string);
+  const consent = await checkUserAiConsent(req.user!.id, requiredPurpose);
+  if (!consent.granted) {
+    res.status(403).json({
+      error: 'AI_CONSENT_REQUIRED',
+      code: 'consent_required',
+      requiredPurpose,
+      message: consent.reason,
+      manualEntryAllowed: true,
+    });
     return;
   }
 
@@ -180,15 +278,16 @@ documentsRouter.post('/:id/analyze', async (req: Request, res: Response) => {
 
   const updated = await pool.query(
     `UPDATE documents SET
-       ocr_status = 'extracted',
-       ai_mode = $1,
-       extracted_json = $2::jsonb,
-       redacted_before_ai = $3,
-       redaction_note = $4,
+       ocr_status = $1,
+       ai_mode = $2,
+       extracted_json = $3::jsonb,
+       redacted_before_ai = $4,
+       redaction_note = $5,
        updated_at = NOW()
-     WHERE id = $5 AND user_id = $6
+     WHERE id = $6 AND user_id = $7
      RETURNING *`,
     [
+      extraction.ocrStatus,
       extraction.aiMode,
       JSON.stringify(extraction.extractedJson),
       extraction.redactedBeforeAi,
@@ -198,7 +297,34 @@ documentsRouter.post('/:id/analyze', async (req: Request, res: Response) => {
     ]
   );
 
-  res.json({ document: updated.rows[0] });
+  res.json({
+    document: sanitizeDocumentRow(updated.rows[0]),
+    extractionStatus: extraction.ocrStatus,
+    failureCode: extraction.failureCode ?? null,
+    aiError: extraction.aiError ?? null,
+  });
+});
+
+// POST /api/documents/:id/manual-entry (safe manual workflow when AI consent is declined)
+documentsRouter.post('/:id/manual-entry', async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const updated = await pool.query(
+    `UPDATE documents SET
+       ocr_status = 'requires_manual_entry',
+       ai_mode = 'manual_required',
+       extracted_json = '{"lineItems":[],"prescriptionItems":[],"labMetrics":[]}'::jsonb,
+       redacted_before_ai = FALSE,
+       redaction_note = 'Manual entry mode selected (no external AI processing).',
+       updated_at = NOW()
+     WHERE id = $1 AND user_id = $2
+     RETURNING *`,
+    [id, req.user!.id]
+  );
+  if (!updated.rowCount) {
+    res.status(404).json({ error: 'Document not found' });
+    return;
+  }
+  res.json({ document: sanitizeDocumentRow(updated.rows[0]) });
 });
 
 // PATCH /api/documents/:id/confirm
@@ -229,13 +355,26 @@ documentsRouter.patch(
         accreditation: 'nabh_nabl',
         ward: 'semi_private',
       };
+      for (const it of confirmedItems as Array<Record<string, unknown>>) {
+        const desc = typeof it.description === 'string' ? it.description.trim() : '';
+        const hasUnit = typeof it.unitAmountInr === 'number' && Number.isFinite(it.unitAmountInr) && it.unitAmountInr >= 0;
+        const hasTotal = typeof it.totalAmountInr === 'number' && Number.isFinite(it.totalAmountInr) && it.totalAmountInr >= 0;
+        const hasQty = typeof it.quantity === 'number' && Number.isFinite(it.quantity) && it.quantity >= 0;
+        if (!desc || !hasUnit || !hasTotal || !hasQty) {
+          res.status(400).json({
+            error: 'MISSING_CONFIRMED_FIELDS',
+            message: 'Every confirmed bill line must include description, quantity, unit amount, and total amount (0 is allowed if genuinely ₹0).',
+          });
+          return;
+        }
+      }
       const items = confirmedItems.map((it: Record<string, unknown>, idx: number) => ({
         id: String(it.id ?? `item-${idx}`),
-        description: String(it.description ?? ''),
-        category: String(it.category ?? 'other'),
-        quantity: Number(it.quantity ?? 1) || 1,
-        unitAmountInr: Number(it.unitAmountInr ?? 0) || 0,
-        totalAmountInr: Number(it.totalAmountInr ?? 0) || 0,
+        description: String(it.description).trim(),
+        category: typeof it.category === 'string' && it.category.trim() ? it.category.trim() : 'other',
+        quantity: Number(it.quantity),
+        unitAmountInr: Number(it.unitAmountInr),
+        totalAmountInr: Number(it.totalAmountInr),
       }));
       const auditReport = runBillAudit(items, ctx, catalog);
       analysisJson = { kind: 'bill_xray', dbAvailable, ...auditReport };
@@ -308,7 +447,7 @@ documentsRouter.patch(
       ipAddress: req.ip,
     });
 
-    res.json({ document: updated.rows[0] });
+    res.json({ document: sanitizeDocumentRow(updated.rows[0]) });
   }
 );
 
@@ -357,7 +496,7 @@ documentsRouter.get('/:id', async (req: Request, res: Response) => {
     ? `/api/documents/${doc.id}/download?token=${createDownloadToken(doc.id, req.user!.id)}`
     : null;
 
-  res.json({ document: doc, downloadUrl });
+  res.json({ document: sanitizeDocumentRow(doc), downloadUrl });
 });
 
 // DELETE /api/documents/:id
@@ -370,6 +509,15 @@ documentsRouter.delete('/:id', async (req: Request, res: Response) => {
   if (!docRes.rowCount) {
     res.status(404).json({ error: 'Document not found' });
     return;
+  }
+
+  try {
+    await pool.query(
+      `DELETE FROM family_shared_items WHERE item_type = 'document' AND item_id = $1 AND owner_user_id = $2`,
+      [id, req.user!.id]
+    );
+  } catch {
+    // Ignore if family_shared_items table/rows are absent
   }
 
   await privateStorage.deletePrivateFile(docRes.rows[0].storage_key);

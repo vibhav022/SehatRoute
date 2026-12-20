@@ -1,6 +1,7 @@
 import { Request, Response, Router } from 'express';
 import { pool } from '../../config/db';
 import { validateBody } from '../../middleware/validate';
+import { geocodeLocation } from '../../services/geocoding';
 import {
   CompareFacilitiesSchema,
   DoctorSearchQuerySchema,
@@ -81,6 +82,21 @@ servicesRouter.get('/', async (req: Request, res: Response) => {
 });
 
 // STATIC ROUTES FIRST (before /:id)
+// GET /api/facilities/geocode?city=&area=&pincode=
+facilitiesRouter.get('/geocode', async (req: Request, res: Response) => {
+  const city = typeof req.query.city === 'string' ? req.query.city.trim() : '';
+  const area = typeof req.query.area === 'string' ? req.query.area.trim() : undefined;
+  const pincode = typeof req.query.pincode === 'string' ? req.query.pincode.trim() : undefined;
+
+  if (!city && !pincode) {
+    res.status(400).json({ error: 'city or pincode is required' });
+    return;
+  }
+
+  const result = await geocodeLocation(city, area, pincode);
+  res.json(result);
+});
+
 // GET /api/facilities/search
 facilitiesRouter.get('/search', async (req: Request, res: Response) => {
   const parsed = FacilitySearchQuerySchema.safeParse(req.query);
@@ -278,7 +294,9 @@ doctorsRouter.get('/', async (_req: Request, res: Response) => {
       q: '',
       specialty: '',
       city: '',
+      sortBy: 'name',
       verifiedOnly: true,
+      includeDemo: false,
     });
     res.json(data);
   } catch (err) {

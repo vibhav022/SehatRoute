@@ -258,6 +258,33 @@ providerRouter.patch(
     const id = String(req.params.id);
     const b = req.body as z.infer<typeof respondQuotationSchema>;
 
+    const existingRes = await pool.query(
+      `SELECT id, status, slot_id, patient_user_id FROM consultation_requests
+       WHERE id = $1 AND facility_id = $2 LIMIT 1`,
+      [id, facilityId]
+    );
+    if (!existingRes.rowCount) {
+      res.status(404).json({ error: 'Consultation request not found' });
+      return;
+    }
+
+    const currentStatus = String(existingRes.rows[0].status);
+    const allowedTransitions: Record<string, string[]> = {
+      requested: ['accepted', 'declined', 'completed'],
+      pending: ['accepted', 'declined', 'completed'],
+      rescheduled: ['accepted', 'declined', 'completed'],
+      accepted: ['completed', 'declined'],
+      confirmed: ['completed', 'declined'],
+    };
+    const allowedNext = allowedTransitions[currentStatus] ?? [];
+    if (!allowedNext.includes(b.status)) {
+      res.status(409).json({
+        error: 'INVALID_STATE_TRANSITION',
+        message: `Cannot transition consultation from "${currentStatus}" to "${b.status}".`,
+      });
+      return;
+    }
+
     const updated = await pool.query(
       `UPDATE quotation_requests SET
          status = $1,
@@ -461,6 +488,33 @@ providerRouter.patch(
     if (!facilityId) return;
     const id = String(req.params.id);
     const b = req.body as z.infer<typeof respondConsultSchema>;
+
+    const existingRes = await pool.query(
+      `SELECT id, status, slot_id, patient_user_id FROM consultation_requests
+       WHERE id = $1 AND facility_id = $2 LIMIT 1`,
+      [id, facilityId]
+    );
+    if (!existingRes.rowCount) {
+      res.status(404).json({ error: 'Consultation request not found' });
+      return;
+    }
+
+    const currentStatus = String(existingRes.rows[0].status);
+    const allowedTransitions: Record<string, string[]> = {
+      requested: ['accepted', 'declined', 'completed'],
+      pending: ['accepted', 'declined', 'completed'],
+      rescheduled: ['accepted', 'declined', 'completed'],
+      accepted: ['completed', 'declined'],
+      confirmed: ['completed', 'declined'],
+    };
+    const allowedNext = allowedTransitions[currentStatus] ?? [];
+    if (!allowedNext.includes(b.status)) {
+      res.status(409).json({
+        error: 'INVALID_STATE_TRANSITION',
+        message: `Cannot transition consultation from "${currentStatus}" to "${b.status}".`,
+      });
+      return;
+    }
 
     const updated = await pool.query(
       `UPDATE consultation_requests SET

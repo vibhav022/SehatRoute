@@ -180,7 +180,7 @@ export async function seedPhase6(client: PoolClient): Promise<void> {
          documents_required_json, official_url, helpline, source_label, verification_status, last_checked_date)
        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $7, $8, $9, $9, $10, $11::jsonb, $11::jsonb,
                $12::jsonb, $13::jsonb, $14, $15, $16, 'verified', '2026-12-20')
-       ON CONFLICT (code) DO UPDATE SET
+       ON CONFLICT (code) WHERE code IS NOT NULL DO UPDATE SET
          name = EXCLUDED.name,
          name_hi = EXCLUDED.name_hi,
          cover_scope_summary = EXCLUDED.cover_scope_summary,
