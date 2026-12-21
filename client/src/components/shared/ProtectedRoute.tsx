@@ -12,14 +12,14 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas text-sm text-slate-500">
+      <div className="min-h-screen flex items-center justify-center bg-[#021917] text-sm text-[#9dbbb6]">
         Verifying session...
       </div>
     );
   }
 
   if (!user) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (!allowedRoles.includes(user.role)) {

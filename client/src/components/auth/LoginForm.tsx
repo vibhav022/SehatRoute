@@ -60,6 +60,8 @@ export function LoginForm() {
     }
   };
 
+  const returnPath = getSafeReturnPath(location.state);
+
   return (
     <div className="space-y-5">
       <div>
@@ -70,6 +72,12 @@ export function LoginForm() {
           {t.auth.loginSubtitle}
         </p>
       </div>
+
+      {returnPath && !error && (
+        <div className="rounded-xl border border-[#6ff2cd]/30 bg-[#062d2a] px-3.5 py-2.5 text-xs font-medium text-[#6ff2cd]">
+          Please sign in first to continue to your selected SehatRoute feature.
+        </div>
+      )}
 
       {error && (
         <div

@@ -65,8 +65,15 @@ export function App() {
                   <Route path="/register" element={<RegisterPage />} />
                 </Route>
 
-                {/* Patient Portal Routes */}
-                <Route path="/app" element={<PatientLayout />}>
+                {/* Patient Portal Routes (Protected: requires sign in) */}
+                <Route
+                  path="/app"
+                  element={
+                    <ProtectedRoute allowedRoles={['patient', 'provider', 'admin']}>
+                      <PatientLayout />
+                    </ProtectedRoute>
+                  }
+                >
                   <Route index element={<DashboardPage />} />
                   <Route path="copilot" element={<CopilotPage />} />
                   <Route path="discover" element={<DiscoverPage />} />
