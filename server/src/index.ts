@@ -1,3 +1,4 @@
+import path from 'path';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -107,8 +108,16 @@ app.use('/api/reviews', reviewsRouter);
 app.use('/api/provider', providerRouter);
 app.use('/api/admin', adminRouter);
 
-app.use((_req, res) => {
+app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API route not found' });
+});
+
+const clientDistPath = path.resolve(__dirname, '../../client/dist');
+
+app.use(express.static(clientDistPath));
+
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(clientDistPath, 'index.html'));
 });
 
 app.use(errorHandler);
