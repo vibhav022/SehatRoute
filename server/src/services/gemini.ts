@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+
 import { ZodSchema } from 'zod';
 import { env } from '../config/env';
 
@@ -97,21 +97,28 @@ async function executeStructuredCall<T>(
     };
   }
 
-  const ai = new GoogleGenAI({ apiKey });
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  try {
-    const response = await ai.models.generateContent({
-      model: env.GEMINI_MODEL || 'gemini-3.5-flash',
-      contents: contents as never,
-      config: {
-        ...(systemInstruction ? { systemInstruction } : {}),
-        responseMimeType: 'application/json',
-        responseJsonSchema,
-        abortSignal: controller.signal,
-      },
-    });
+try {
+  // Dynamically import GoogleGenAI to fix the CommonJS/ESM error
+  const { GoogleGenAI } = await import('@google/genai');
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const response = await ai.models.generateContent({
+    model: env.GEMINI_MODEL || 'gemini-3.5-flash',
+    contents: contents as never,
+    config: {
+      ...(systemInstruction ? { systemInstruction } : {}),
+      responseMimeType: 'application/json',
+      responseJsonSchema,
+      abortSignal: controller.signal,
+    },
+    
+  });
+
+  
 
     const finishReason = (response as unknown as { candidates?: Array<{ finishReason?: string }> })
       ?.candidates?.[0]?.finishReason;
