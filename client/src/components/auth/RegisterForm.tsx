@@ -59,10 +59,10 @@ export function RegisterForm() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight text-showcase-textPrimary">
+        <h2 className="text-2xl font-bold tracking-tight text-white">
           {t.auth.registerTitle}
         </h2>
-        <p className="mt-1 text-xs sm:text-sm text-showcase-textSecondary">
+        <p className="mt-1 text-xs sm:text-sm text-[#9dbbb6]">
           {t.auth.registerSubtitle}
         </p>
       </div>
@@ -78,12 +78,12 @@ export function RegisterForm() {
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
         <div className="space-y-1.5">
-          <label htmlFor="sr-reg-name" className="block text-xs font-medium text-showcase-textSecondary">
+          <label htmlFor="sr-reg-name" className="block text-xs font-medium text-[#cde7e3]">
             {t.auth.fullNameLabel}
           </label>
           <div className="relative flex items-center">
             <User
-              className="pointer-events-none absolute left-3.5 w-4 h-4 text-showcase-textMuted"
+              className="pointer-events-none absolute left-3.5 w-4 h-4 text-[#7aa8a0]"
               aria-hidden="true"
             />
             <input
@@ -96,18 +96,18 @@ export function RegisterForm() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t.auth.fullNamePlaceholder}
-              className="w-full rounded-xl border border-showcase-border bg-showcase-bgDeep/80 pl-10 pr-3.5 py-2.5 text-sm text-showcase-textPrimary placeholder:text-showcase-textMuted focus:border-showcase-accent focus:outline-none focus:ring-1 focus:ring-showcase-accent/40"
+              className="w-full rounded-xl border border-[#6ff2cd]/25 bg-[#021917]/90 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-[#7aa8a0] focus:border-[#6ff2cd] focus:outline-none focus:ring-1 focus:ring-[#6ff2cd]/40"
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="sr-reg-email" className="block text-xs font-medium text-showcase-textSecondary">
+          <label htmlFor="sr-reg-email" className="block text-xs font-medium text-[#cde7e3]">
             {t.auth.emailLabel}
           </label>
           <div className="relative flex items-center">
             <Mail
-              className="pointer-events-none absolute left-3.5 w-4 h-4 text-showcase-textMuted"
+              className="pointer-events-none absolute left-3.5 w-4 h-4 text-[#7aa8a0]"
               aria-hidden="true"
             />
             <input
@@ -118,7 +118,7 @@ export function RegisterForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t.auth.emailPlaceholder}
-              className="w-full rounded-xl border border-showcase-border bg-showcase-bgDeep/80 pl-10 pr-3.5 py-2.5 text-sm text-showcase-textPrimary placeholder:text-showcase-textMuted focus:border-showcase-accent focus:outline-none focus:ring-1 focus:ring-showcase-accent/40"
+              className="w-full rounded-xl border border-[#6ff2cd]/25 bg-[#021917]/90 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-[#7aa8a0] focus:border-[#6ff2cd] focus:outline-none focus:ring-1 focus:ring-[#6ff2cd]/40"
             />
           </div>
         </div>
@@ -144,16 +144,16 @@ export function RegisterForm() {
           minLength={8}
         />
 
-        <label className="flex items-start gap-2.5 rounded-xl border border-showcase-border bg-showcase-bgDeep/60 p-3 text-xs text-showcase-textSecondary cursor-pointer">
+        <label className="flex items-start gap-2.5 rounded-xl border border-[#6ff2cd]/20 bg-[#021917]/75 p-3 text-xs text-[#cde7e3] cursor-pointer">
           <input
             type="checkbox"
             checked={consentAccepted}
             onChange={(e) => setConsentAccepted(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-showcase-border bg-showcase-bgDeep text-showcase-accent focus:ring-showcase-accent"
+            className="mt-0.5 h-4 w-4 rounded border-[#6ff2cd]/30 bg-[#021917] accent-[#6ff2cd]"
           />
           <span className="leading-relaxed">
             {t.auth.consentPrefix}{' '}
-            <Link to="/privacy-consent" className="font-semibold text-showcase-accent underline">
+            <Link to="/privacy-consent" className="font-semibold text-[#6ff2cd] underline">
               {t.auth.consentLink}
             </Link>
             {t.auth.consentSuffix}
@@ -163,7 +163,7 @@ export function RegisterForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-showcase-accent to-[#c6ef3e] py-3 px-6 text-sm font-semibold text-showcase-bgDeep shadow-glow hover:brightness-95 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-showcase-accent"
+          className="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#6ff2cd] py-3 px-6 text-sm font-semibold text-[#022a28] shadow-[0_0_24px_rgba(111,242,205,0.28)] hover:brightness-95 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6ff2cd]"
         >
           {submitting ? (
             <>
@@ -179,9 +179,9 @@ export function RegisterForm() {
         </button>
       </form>
 
-      <p className="text-center text-xs text-showcase-textSecondary pt-1">
+      <p className="text-center text-xs text-[#9dbbb6] pt-1">
         {t.auth.hasAccountPrompt}{' '}
-        <Link to="/login" className="font-semibold text-showcase-accent hover:underline">
+        <Link to="/login" className="font-semibold text-[#6ff2cd] hover:underline">
           {t.auth.loginLink}
         </Link>
       </p>

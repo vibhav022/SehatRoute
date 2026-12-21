@@ -278,9 +278,9 @@ export async function extractDocumentWithAiOrFallback(
     const res = await generateStructuredMultimodal({
       inlineData: { data: base64, mimeType },
       systemInstruction:
-        'Extract tests, procedures, medicines, and follow-up instructions from the prescription. If any field (name, strength, dosage, frequency, duration, date) is missing or unreadable, return null. NEVER guess medicine names or dosages, and NEVER diagnose. Omit patient phone/email/Aadhaar.',
+        'Extract tests, procedures, medicines, reported diagnosis/condition written on the prescription, and patient-friendly care & dietary precautions (parhez). If any field (name, strength, dosage, frequency, duration, date, diagnosis) is missing or unreadable, return null. NEVER guess medicine names or dosages, NEVER diagnose beyond what is written on the prescription, and omit patient phone/email/Aadhaar.',
       prompt:
-        'Extract patientName, doctorName, prescriptionDate (YYYY-MM-DD or null), and prescriptionItems (id, itemType, name, strength, dosage, frequency, duration, route, instructions, notes, confidence or null).',
+        'Extract patientName, doctorName, prescriptionDate (YYYY-MM-DD or null), reportedDiagnosis (condition/diagnosis written by the doctor or null), prescriptionItems (id, itemType, name, strength, dosage, frequency, duration, route, instructions, notes, confidence or null), summaryEn, summaryHi (plain-language summary in Hindi/Hinglish), precautionsEn, precautionsHi (what to take care of / dhyaan rakhne wali baatein), dietaryParhezEn, dietaryParhezHi (what foods/habits to avoid or follow / parhez), questionsForDoctorEn, and questionsForDoctorHi.',
       jsonSchema: RX_EXTRACT_JSON_SCHEMA,
       zodSchema: GeminiRxExtractSchema,
     });
@@ -328,7 +328,16 @@ export async function extractDocumentWithAiOrFallback(
           patientName: scrubNullable(res.data.patientName),
           doctorName: scrubNullable(res.data.doctorName),
           prescriptionDate: res.data.prescriptionDate,
+          reportedDiagnosis: scrubNullable(res.data.reportedDiagnosis),
           prescriptionItems: sanitizedRx,
+          summaryEn: scrubNullable(res.data.summaryEn),
+          summaryHi: scrubNullable(res.data.summaryHi),
+          precautionsEn: res.data.precautionsEn,
+          precautionsHi: res.data.precautionsHi,
+          dietaryParhezEn: res.data.dietaryParhezEn,
+          dietaryParhezHi: res.data.dietaryParhezHi,
+          questionsForDoctorEn: res.data.questionsForDoctorEn,
+          questionsForDoctorHi: res.data.questionsForDoctorHi,
           extractionMeta: {
             status: ocrStatus,
             requiresHumanVerification: true,
@@ -346,9 +355,9 @@ export async function extractDocumentWithAiOrFallback(
     const res = await generateStructuredMultimodal({
       inlineData: { data: base64, mimeType },
       systemInstruction:
-        'Extract lab test metrics, values, units, and reference ranges. If any value, unit, reference range, or date is missing or unreadable, return null and set flag to "unknown". NEVER invent lab values or reference ranges, and NEVER diagnose.',
+        'Extract lab test metrics, values, units, reference ranges, any impression/condition noted on the report, and practical general care & dietary precautions (parhez) tied strictly to the observed lab metrics. If any value, unit, reference range, or date is missing or unreadable, return null and set flag to "unknown". NEVER invent lab values or reference ranges, and NEVER diagnose.',
       prompt:
-        'Extract patientName, labName, reportDate (YYYY-MM-DD or null), labMetrics, summaryEn, summaryHi, questionsForDoctorEn, questionsForDoctorHi.',
+        'Extract patientName, labName, reportDate (YYYY-MM-DD or null), reportedDiagnosis (report impression/condition if written or null), labMetrics, summaryEn, summaryHi (plain-language Hindi/Hinglish summary), precautionsEn, precautionsHi (kya dhyaan me rakhna chahiye), dietaryParhezEn, dietaryParhezHi (kya parhez karna hai), questionsForDoctorEn, and questionsForDoctorHi.',
       jsonSchema: LAB_EXTRACT_JSON_SCHEMA,
       zodSchema: GeminiLabExtractSchema,
     });
@@ -394,9 +403,14 @@ export async function extractDocumentWithAiOrFallback(
           patientName: scrubNullable(res.data.patientName),
           labName: scrubNullable(res.data.labName),
           reportDate: res.data.reportDate,
+          reportedDiagnosis: scrubNullable(res.data.reportedDiagnosis),
           labMetrics: sanitizedMetrics,
           summaryEn: scrubNullable(res.data.summaryEn),
           summaryHi: scrubNullable(res.data.summaryHi),
+          precautionsEn: res.data.precautionsEn,
+          precautionsHi: res.data.precautionsHi,
+          dietaryParhezEn: res.data.dietaryParhezEn,
+          dietaryParhezHi: res.data.dietaryParhezHi,
           questionsForDoctorEn: res.data.questionsForDoctorEn,
           questionsForDoctorHi: res.data.questionsForDoctorHi,
           extractionMeta: {

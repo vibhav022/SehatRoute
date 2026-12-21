@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUp, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
@@ -10,7 +10,6 @@ import {
   useSmoothScroll,
 } from '../../animations';
 import { useI18n } from '../../i18n/I18nContext';
-import { BrandLogo, ShowcaseButton } from '../showcase';
 import { EmergencyBanner } from '../shared/EmergencyBanner';
 import { LanguageToggle } from '../shared/HeaderControls';
 
@@ -24,13 +23,14 @@ function PublicLayoutInner({ isDarkShowcase }: { isDarkShowcase: boolean }) {
   useGSAP(
     () => {
       if (!isDarkShowcase || prefersReducedMotion()) return;
-      gsap.from('.sr-nav-item', {
-        y: -6,
-        opacity: 0,
-        duration: 0.4,
-        stagger: 0.04,
-        ease: EASE_SMOOTH,
-        clearProps: 'transform,opacity',
+      gsap.to('#sr-scroll-prog', {
+        scaleX: 1,
+        ease: 'none',
+        scrollTrigger: {
+          start: 0,
+          end: 'max',
+          scrub: 0.3,
+        },
       });
     },
     { scope: headerRef, dependencies: [isDarkShowcase] }
@@ -39,10 +39,21 @@ function PublicLayoutInner({ isDarkShowcase }: { isDarkShowcase: boolean }) {
   useGSAP(
     () => {
       if (!isDarkShowcase || !footerRef.current || prefersReducedMotion()) return;
+      gsap.from('.sr-footer-wordmark', {
+        yPercent: 55,
+        scale: 0.78,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: footerRef.current,
+          start: 'top 82%',
+          end: 'bottom bottom',
+          scrub: 1,
+        },
+      });
       gsap.from('.sr-footer-col', {
-        y: 18,
+        y: 16,
         opacity: 0,
-        duration: 0.55,
+        duration: 0.5,
         stagger: 0.08,
         ease: EASE_SMOOTH,
         clearProps: 'transform,opacity',
@@ -52,40 +63,15 @@ function PublicLayoutInner({ isDarkShowcase }: { isDarkShowcase: boolean }) {
           once: true,
         },
       });
-      gsap.from('.sr-footer-bottom', {
-        y: 10,
-        opacity: 0,
-        duration: 0.45,
-        ease: EASE_SMOOTH,
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: footerRef.current,
-          start: 'top 85%',
-          once: true,
-        },
-      });
-      gsap.from('.sr-footer-wordmark', {
-        yPercent: 24,
-        opacity: 0,
-        duration: 0.85,
-        ease: EASE_SMOOTH,
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: '.sr-footer-wordmark',
-          start: 'top 95%',
-          once: true,
-        },
-      });
     },
     { scope: footerRef, dependencies: [isDarkShowcase] }
   );
 
   const navLinks = [
-    { label: t.landing.navHome, href: '/#top', hash: '#top' },
-    { label: t.landing.navFeatures, href: '/#features', hash: '#features' },
-    { label: t.landing.navHowItWorks, href: '/#how-it-works', hash: '#how-it-works' },
-    { label: t.landing.navAbout, href: '/#about', hash: '#about' },
-    { label: t.landing.navFaq, href: '/#faq', hash: '#faq' },
+    { label: 'Journey', href: '/#journey', hash: '#journey' },
+    { label: 'Costs', href: '/#cost', hash: '#cost' },
+    { label: 'Report AI', href: '/#xray', hash: '#xray' },
+    { label: 'Features', href: '/#care', hash: '#care' },
   ];
 
   const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
@@ -100,87 +86,72 @@ function PublicLayoutInner({ isDarkShowcase }: { isDarkShowcase: boolean }) {
     <div
       id="top"
       className={`min-h-screen flex flex-col ${
-        isDarkShowcase ? 'sr-dark-theme bg-showcase-bg text-showcase-textPrimary' : 'bg-canvas text-ink'
+        isDarkShowcase ? 'bg-[#f2faf8] text-[#0b2b29]' : 'bg-canvas text-ink'
       }`}
     >
       {!isDarkShowcase && <EmergencyBanner />}
 
       <header
         ref={headerRef}
-        className={`sticky top-0 z-40 border-b ${
+        className={`fixed top-0 left-0 right-0 z-40 transition-colors ${
           isDarkShowcase
-            ? 'border-showcase-border bg-showcase-bgDeep'
-            : 'border-slate-200 bg-white'
+            ? 'bg-[#022a28]/85 text-white backdrop-blur-md border-b border-[#6ff2cd]/15'
+            : 'border-b border-slate-200 bg-white text-slate-900'
         }`}
       >
-        <div className="max-w-[1240px] mx-auto px-5 sm:px-8 h-[72px] flex items-center justify-between md:grid md:grid-cols-[190px_minmax(0,1fr)_auto] lg:grid-cols-[220px_minmax(0,1fr)_310px] md:items-center gap-4">
-          {/* LEFT: Brand Logo */}
-          <div className="sr-nav-item shrink-0">
-            <BrandLogo variant={isDarkShowcase ? 'dark' : 'light'} label={t.brand} />
-          </div>
-
-          {/* CENTRE: Desktop Navigation */}
-          <nav
-            className="hidden md:flex items-center justify-center gap-5 lg:gap-8 text-sm font-medium whitespace-nowrap"
-            aria-label="Primary"
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-8 h-16 flex items-center gap-4 sm:gap-7">
+          <Link
+            to="/"
+            className={`text-xl font-extrabold tracking-tight mr-auto flex items-center gap-2 ${
+              isDarkShowcase ? 'text-white' : 'text-slate-900'
+            }`}
           >
+            <span className={isDarkShowcase ? 'text-[#6ff2cd]' : 'text-teal-600'}>♡</span>
+            <span>{t.brand}</span>
+          </Link>
+
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium" aria-label="Primary">
             {navLinks.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={(e) => handleAnchorClick(e, item.hash)}
-                className={`sr-nav-item whitespace-nowrap transition-colors duration-150 ${
+                className={
                   isDarkShowcase
-                    ? 'text-showcase-textSecondary hover:text-showcase-textPrimary'
+                    ? 'text-[#cde7e3] hover:text-[#6ff2cd]'
                     : 'text-slate-600 hover:text-teal-700'
-                }`}
+                }
               >
                 {item.label}
               </a>
             ))}
           </nav>
 
-          {/* RIGHT: Language + Sign In + Get Started / Mobile Toggle */}
-          <div className="flex items-center justify-end gap-2.5 lg:gap-3 shrink-0 md:justify-self-end whitespace-nowrap">
-            <span className="sr-nav-item">
-              <LanguageToggle variant={isDarkShowcase ? 'dark' : 'light'} />
-            </span>
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <LanguageToggle variant={isDarkShowcase ? 'teal' : 'light'} />
 
             <Link
               to="/login"
-              className={`sr-nav-item hidden sm:inline-flex items-center justify-center rounded-full border px-3.5 py-1.5 text-xs lg:text-sm font-medium whitespace-nowrap ${
+              className={`hidden sm:inline-flex rounded-full border px-4 py-1.5 text-xs font-semibold ${
                 isDarkShowcase
-                  ? 'border-showcase-border bg-transparent text-showcase-textPrimary hover:border-showcase-borderStrong'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-[#7aa8a0]/50 text-white hover:border-[#6ff2cd]'
+                  : 'border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               {t.common.login}
             </Link>
 
-            {isDarkShowcase ? (
-              <span className="sr-nav-item hidden sm:inline-flex">
-                <ShowcaseButton to="/app" variant="primary" size="sm" className="!px-4 !py-2 text-xs lg:text-sm whitespace-nowrap">
-                  <span>{t.landing.getStarted}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </ShowcaseButton>
-              </span>
-            ) : (
-              <Link
-                to="/app"
-                className="hidden sm:inline-flex rounded-full bg-teal-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-teal-700 shadow-sm whitespace-nowrap"
-              >
-                {t.landing.getStarted}
-              </Link>
-            )}
+            <a
+              href="tel:112"
+              className="inline-flex items-center rounded-full bg-[#e5484d] border border-[#e5484d] px-4 py-1.5 text-xs font-semibold text-white hover:brightness-110 whitespace-nowrap"
+            >
+              Emergency 112
+            </a>
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className={`md:hidden inline-flex items-center justify-center rounded-lg p-2 ${
-                isDarkShowcase
-                  ? 'text-showcase-textPrimary hover:bg-white/10'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
+              className="md:hidden inline-flex items-center justify-center rounded-lg p-1.5"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -189,199 +160,122 @@ function PublicLayoutInner({ isDarkShowcase }: { isDarkShowcase: boolean }) {
           </div>
         </div>
 
-        {/* Mobile Drawer */}
+        {isDarkShowcase && (
+          <div
+            id="sr-scroll-prog"
+            className="absolute left-0 bottom-0 h-[3px] w-full bg-[#6ff2cd] origin-left scale-x-0"
+          />
+        )}
+
         {mobileMenuOpen && (
           <div
-            className={`md:hidden border-t ${
+            className={`md:hidden border-t px-5 py-4 space-y-2.5 text-sm ${
               isDarkShowcase
-                ? 'border-showcase-border bg-showcase-bgSecondary'
-                : 'border-slate-200 bg-white'
+                ? 'border-white/10 bg-[#022a28] text-white'
+                : 'border-slate-200 bg-white text-slate-800'
             }`}
           >
-            <div className="max-w-[1240px] mx-auto px-5 py-4 space-y-3 text-sm">
-              {navLinks.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={(e) => handleAnchorClick(e, item.hash)}
-                  className={`block py-1 font-medium ${
-                    isDarkShowcase ? 'text-showcase-textPrimary' : 'text-slate-700'
-                  }`}
-                >
-                  {item.label}
-                </a>
-              ))}
-              <div className="pt-2 flex items-center gap-3 border-t border-showcase-border/60">
-                <Link
-                  to="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`rounded-full border px-4 py-2 text-xs font-medium ${
-                    isDarkShowcase
-                      ? 'border-showcase-border text-showcase-textPrimary'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  {t.common.login}
-                </Link>
-                <Link
-                  to="/app"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`rounded-full px-4 py-2 text-xs font-semibold ${
-                    isDarkShowcase
-                      ? 'bg-showcase-accent text-showcase-bgDeep'
-                      : 'bg-teal-600 text-white'
-                  }`}
-                >
-                  {t.landing.getStarted}
-                </Link>
-              </div>
-            </div>
+            {navLinks.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={(e) => handleAnchorClick(e, item.hash)}
+                className="block py-1 font-medium"
+              >
+                {item.label}
+              </a>
+            ))}
+            <Link
+              to="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="inline-block rounded-full border border-[#6ff2cd]/50 px-4 py-1.5 text-xs font-semibold text-[#6ff2cd]"
+            >
+              {t.common.login} / {t.common.register}
+            </Link>
           </div>
         )}
       </header>
 
-      <main className="flex-1">
+      <main className={`flex-1 ${!isDarkShowcase ? 'pt-16' : ''}`}>
         <Outlet />
       </main>
 
       <footer
         ref={footerRef}
-        className={`relative overflow-hidden border-t pt-16 pb-10 ${
+        className={
           isDarkShowcase
-            ? 'border-showcase-border bg-showcase-bgDeep text-showcase-textSecondary'
-            : 'border-slate-200 bg-white text-slate-600'
-        }`}
+            ? 'bg-[#022a28] text-white pt-16 pb-8 px-5 sm:px-8 overflow-hidden'
+            : 'border-t border-slate-200 bg-white text-slate-600 pt-12 pb-8 px-5 sm:px-8'
+        }
       >
-        {isDarkShowcase && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[620px] rounded-full bg-showcase-emeraldGlow blur-3xl opacity-35"
-          />
-        )}
-
-        <div className="relative z-10 max-w-[1240px] mx-auto px-5 sm:px-8 space-y-12">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-12 gap-10 items-start">
-            <div className="sr-footer-col lg:col-span-4 space-y-3.5">
-              <BrandLogo variant={isDarkShowcase ? 'dark' : 'light'} label={t.brand} size="md" />
-              <p className="text-sm font-medium text-showcase-textPrimary">
-                Your Health. Our Route.
-              </p>
-              <p className="text-xs leading-relaxed text-showcase-textSecondary max-w-xs">
-                {t.tagline}
+        <div className="max-w-[1320px] mx-auto space-y-8">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-12 gap-8">
+            <div className="sr-footer-col lg:col-span-5 space-y-2">
+              <h3 className={`text-xl font-extrabold ${isDarkShowcase ? 'text-white' : 'text-slate-900'}`}>
+                <span className={isDarkShowcase ? 'text-[#6ff2cd]' : 'text-teal-600'}>♡</span> {t.brand}
+              </h3>
+              <p className={`text-sm max-w-sm ${isDarkShowcase ? 'text-[#9dbbb6]' : 'text-slate-600'}`}>
+                Smart healthcare navigator and cost intelligence. Not a diagnostic tool.
               </p>
             </div>
 
-            <div className="sr-footer-col lg:col-span-2 space-y-3 text-xs">
-              <p className={`font-semibold uppercase tracking-wider ${isDarkShowcase ? 'text-showcase-textPrimary' : 'text-slate-900'}`}>
-                Platform
-              </p>
-              <ul className="space-y-2">
-                <li>
-                  <a href="/#top" onClick={(e) => handleAnchorClick(e, '#top')} className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    {t.landing.navHome}
-                  </a>
-                </li>
-                <li>
-                  <a href="/#features" onClick={(e) => handleAnchorClick(e, '#features')} className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    {t.landing.navFeatures}
-                  </a>
-                </li>
-                <li>
-                  <Link to="/app/discover" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Discover
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/app/costs" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Costs
-                  </Link>
-                </li>
-              </ul>
+            <div className="sr-footer-col lg:col-span-2 space-y-1.5 text-sm">
+              <p className="font-bold mb-2">Explore</p>
+              <a href="/#journey" onClick={(e) => handleAnchorClick(e, '#journey')} className="block opacity-85 hover:text-[#6ff2cd]">
+                Journey
+              </a>
+              <a href="/#cost" onClick={(e) => handleAnchorClick(e, '#cost')} className="block opacity-85 hover:text-[#6ff2cd]">
+                Costs
+              </a>
+              <a href="/#xray" onClick={(e) => handleAnchorClick(e, '#xray')} className="block opacity-85 hover:text-[#6ff2cd]">
+                BillXray
+              </a>
             </div>
 
-            <div className="sr-footer-col lg:col-span-2 space-y-3 text-xs">
-              <p className={`font-semibold uppercase tracking-wider ${isDarkShowcase ? 'text-showcase-textPrimary' : 'text-slate-900'}`}>
-                Portals
-              </p>
-              <ul className="space-y-2">
-                <li>
-                  <Link to="/app" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Patient
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/provider" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Provider
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/admin" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Admin
-                  </Link>
-                </li>
-              </ul>
+            <div className="sr-footer-col lg:col-span-2 space-y-1.5 text-sm">
+              <p className="font-bold mb-2">Features</p>
+              <Link to="/app/assistance" className="block opacity-85 hover:text-[#6ff2cd]">
+                Assistance
+              </Link>
+              <Link to="/app/vault" className="block opacity-85 hover:text-[#6ff2cd]">
+                Vault
+              </Link>
+              <Link to="/app" className="block opacity-85 hover:text-[#6ff2cd]">
+                Patient Portal
+              </Link>
+              <Link to="/provider" className="block opacity-85 hover:text-[#6ff2cd]">
+                Provider Portal
+              </Link>
             </div>
 
-            <div className="sr-footer-col lg:col-span-2 space-y-3 text-xs">
-              <p className={`font-semibold uppercase tracking-wider ${isDarkShowcase ? 'text-showcase-textPrimary' : 'text-slate-900'}`}>
-                Support
-              </p>
-              <ul className="space-y-2">
-                <li>
-                  <Link to="/app/assistance" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Help
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/privacy-consent" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Privacy
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/privacy-consent" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Terms
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/login" className={isDarkShowcase ? 'hover:text-showcase-accent' : 'hover:text-teal-700'}>
-                    Contact
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            <div className="sr-footer-col lg:col-span-2 flex lg:justify-end">
-              <button
-                type="button"
-                aria-label={t.landing.backToTop}
-                onClick={() => scrollTo('#top')}
-                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium ${
-                  isDarkShowcase
-                    ? 'border-showcase-border bg-showcase-card text-showcase-textPrimary hover:border-showcase-borderStrong'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
+            <div className="sr-footer-col lg:col-span-3 space-y-1.5 text-sm">
+              <p className="font-bold mb-2">Project</p>
+              <a
+                href="https://github.com/vibhav022/SehatRoute"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block opacity-85 hover:text-[#6ff2cd]"
               >
-                <span>{t.landing.backToTop}</span>
-                <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
+                GitHub
+              </a>
+              <a href="/#top" onClick={(e) => handleAnchorClick(e, '#top')} className="block opacity-85 hover:text-[#6ff2cd]">
+                Back to top
+              </a>
+              <a href="tel:112" className="block text-[#ffb454] hover:underline">
+                Call 112
+              </a>
             </div>
           </div>
 
           {isDarkShowcase && (
-            <div className="border-t border-showcase-border/70 pt-8 pb-2 overflow-hidden select-none">
-              <p
-                aria-hidden="true"
-                className="sr-footer-wordmark text-center text-[15vw] sm:text-[13vw] lg:text-[11.2rem] xl:text-[12.5rem] font-black tracking-[-0.04em] leading-[0.86] bg-gradient-to-b from-showcase-textPrimary/30 via-showcase-accent/20 to-showcase-textPrimary/5 bg-clip-text text-transparent"
-              >
-                SehatRoute
-              </p>
+            <div className="sr-footer-wordmark text-[14vw] font-extrabold leading-[1.1] text-[#6ff2cd] text-center whitespace-nowrap select-none">
+              SehatRoute
             </div>
           )}
 
-          <div className="sr-footer-bottom flex flex-wrap items-center justify-between gap-4 border-t border-showcase-border/70 pt-5 text-[11px]">
-            <p>© {new Date().getFullYear()} {t.brand}. All rights reserved.</p>
-            <p>{t.nonDiagnosticShort}</p>
-          </div>
+          <p className="text-center text-xs opacity-75">
+            HACKxCRAFT 2026 • Healthcare navigation &amp; cost intelligence — not a medical diagnostic tool.
+          </p>
         </div>
       </footer>
     </div>

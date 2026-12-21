@@ -77,6 +77,15 @@ export function useSpeechRecognition({ lang, onFinalTranscript }: UseSpeechRecog
     setError(null);
     setInterimText('');
 
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+
     const rec = new RecognitionCtor();
     rec.lang = lang;
     rec.interimResults = true;

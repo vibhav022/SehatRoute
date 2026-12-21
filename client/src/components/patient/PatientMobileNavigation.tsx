@@ -1,15 +1,13 @@
 import {
   Building2,
   Droplets,
-  FileScan,
-  FolderLock,
+  FileSearch,
+  Globe2,
   HandHeart,
-  IndianRupee,
   LayoutDashboard,
   Menu,
   MessageSquareHeart,
   Settings,
-  Stethoscope,
   Users,
   X,
 } from 'lucide-react';
@@ -33,15 +31,13 @@ export function PatientMobileNavigation({
     { to: '/app', label: t.patientPortal.nav.dashboard, icon: LayoutDashboard, end: true },
     { to: '/app/copilot', label: t.patientPortal.nav.copilot, icon: MessageSquareHeart, end: false },
     { to: '/app/discover', label: t.patientPortal.nav.discover, icon: Building2, end: false },
-    { to: '/app/costs', label: t.patientPortal.nav.costs, icon: IndianRupee, end: false },
+    { to: '/app/assistance', label: t.patientPortal.nav.assistance, icon: HandHeart, end: false },
   ];
 
   const allRoutes = [
     ...primaryTabs,
-    { to: '/app/documents', label: t.patientPortal.nav.documents, icon: FileScan, end: false },
-    { to: '/app/vault', label: t.patientPortal.nav.vault, icon: FolderLock, end: false },
-    { to: '/app/assistance', label: t.patientPortal.nav.assistance, icon: HandHeart, end: false },
-    { to: '/app/consults', label: t.patientPortal.nav.consultations, icon: Stethoscope, end: false },
+    { to: '/app/report-analyzer', label: 'AI Report Analyzer', icon: FileSearch, end: false },
+    { to: '/app/global', label: 'SehatRoute Global', icon: Globe2, end: false },
     { to: '/app/family', label: t.patientPortal.nav.family, icon: Users, end: false },
     { to: '/app/blood', label: t.patientPortal.nav.blood, icon: Droplets, end: false },
     { to: '/app/settings', label: t.patientPortal.nav.settings, icon: Settings, end: false },
@@ -50,16 +46,16 @@ export function PatientMobileNavigation({
   return (
     <>
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 md:hidden bg-black/70 flex items-end">
-          <div className="w-full rounded-t-3xl border-t border-portal-border bg-portal-sidebar p-5 pb-7 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-portal-border pb-3">
-              <span className="text-sm font-semibold text-portal-textPrimary">
+        <div className="fixed inset-0 z-50 md:hidden bg-black/75 flex items-end">
+          <div className="w-full rounded-t-3xl border-t border-[#6ff2cd]/20 bg-[#021917] p-5 pb-7 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-[#6ff2cd]/15 pb-3">
+              <span className="text-sm font-semibold text-white">
                 {t.portals.patient}
               </span>
               <button
                 type="button"
                 onClick={onCloseDrawer}
-                className="p-1.5 rounded-lg text-portal-textSecondary hover:bg-portal-card"
+                className="p-1.5 rounded-lg text-[#9dbbb6] hover:bg-[#052623]"
                 aria-label="Close navigation menu"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -77,8 +73,8 @@ export function PatientMobileNavigation({
                     className={({ isActive }) =>
                       `flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium ${
                         isActive
-                          ? 'bg-portal-surface border-portal-border text-portal-lime'
-                          : 'border-portal-border/70 bg-portal-card text-portal-textSecondary'
+                          ? 'bg-[#07332f] border-[#6ff2cd]/35 text-[#6ff2cd]'
+                          : 'border-[#6ff2cd]/15 bg-[#052623] text-[#cde7e3]'
                       }`
                     }
                   >
@@ -95,7 +91,7 @@ export function PatientMobileNavigation({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-portal-border bg-portal-sidebar/95 backdrop-blur-md grid grid-cols-5 h-16"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#6ff2cd]/15 bg-[#021917]/95 backdrop-blur-md grid grid-cols-5 h-16"
       >
         {primaryTabs.map((item) => {
           const Icon = item.icon;
@@ -106,7 +102,7 @@ export function PatientMobileNavigation({
               end={item.end}
               className={({ isActive }) =>
                 `flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${
-                  isActive ? 'text-portal-lime' : 'text-portal-textSecondary'
+                  isActive ? 'text-[#6ff2cd]' : 'text-[#9dbbb6]'
                 }`
               }
             >
@@ -118,7 +114,7 @@ export function PatientMobileNavigation({
         <button
           type="button"
           onClick={onOpenDrawer}
-          className="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-portal-textSecondary"
+          className="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-[#9dbbb6]"
         >
           <Menu className="w-4 h-4" aria-hidden="true" />
           <span>{t.common.more}</span>

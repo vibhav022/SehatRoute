@@ -1,7 +1,7 @@
 import { Request, Response, Router } from 'express';
 import { pool } from '../../config/db';
 import { validateBody } from '../../middleware/validate';
-import { geocodeLocation } from '../../services/geocoding';
+import { geocodeLocation, reverseGeocodeLocation } from '../../services/geocoding';
 import {
   CompareFacilitiesSchema,
   DoctorSearchQuerySchema,
@@ -94,6 +94,18 @@ facilitiesRouter.get('/geocode', async (req: Request, res: Response) => {
   }
 
   const result = await geocodeLocation(city, area, pincode);
+  res.json(result);
+});
+
+// GET /api/facilities/reverse-geocode?lat=&lng=
+facilitiesRouter.get('/reverse-geocode', async (req: Request, res: Response) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    res.status(400).json({ error: 'Valid lat and lng are required' });
+    return;
+  }
+  const result = await reverseGeocodeLocation(lat, lng);
   res.json(result);
 });
 

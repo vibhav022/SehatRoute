@@ -1,12 +1,10 @@
 import {
   ArrowRight,
   Building,
-  ClipboardList,
-  FileSpreadsheet,
+  Globe2,
   LayoutDashboard,
   Settings,
   ShieldCheck,
-  Stethoscope,
 } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { useI18n } from '../../i18n/I18nContext';
@@ -18,9 +16,7 @@ export function ProviderSidebar() {
   const navItems = [
     { to: '/provider', label: t.providerPortal.nav.dashboard, icon: LayoutDashboard, end: true },
     { to: '/provider/profile', label: t.providerPortal.nav.profile, icon: Building, end: false },
-    { to: '/provider/catalog', label: t.providerPortal.nav.catalog, icon: ClipboardList, end: false },
-    { to: '/provider/consults', label: t.providerPortal.nav.consults, icon: Stethoscope, end: false },
-    { to: '/provider/quotes', label: t.providerPortal.nav.quotes, icon: FileSpreadsheet, end: false },
+    { to: '/provider/global', label: 'Global Cases', icon: Globe2, end: false },
     { to: '/provider/settings', label: t.providerPortal.nav.settings, icon: Settings, end: false },
   ];
 
@@ -45,7 +41,7 @@ export function ProviderSidebar() {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-[#203B28] text-portal-textPrimary border border-[rgba(185,214,107,0.22)]'
+                      ? 'bg-portal-surface text-portal-lime border border-portal-border'
                       : 'text-portal-textSecondary hover:bg-portal-card/70 hover:text-portal-textPrimary border border-transparent'
                   }`
                 }

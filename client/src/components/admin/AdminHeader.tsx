@@ -52,7 +52,7 @@ export function AdminHeader({ onOpenMobileMenu }: AdminHeaderProps) {
 
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         <NotificationBell />
-        <LanguageToggle variant="dark" />
+        <LanguageToggle variant="teal" />
 
         <div className="relative">
           <button

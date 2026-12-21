@@ -2,9 +2,6 @@ import {
   Building2,
   Droplets,
   HandHeart,
-  IndianRupee,
-  ScrollText,
-  Settings,
   Zap,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -15,11 +12,8 @@ export function AdminQuickActionsGrid() {
 
   const actions = [
     { label: t.adminPortal.quickActions.manageFacilities, icon: Building2, to: '/admin/facilities' },
-    { label: t.adminPortal.quickActions.updatePrices, icon: IndianRupee, to: '/admin/prices' },
     { label: t.adminPortal.quickActions.reviewSchemes, icon: HandHeart, to: '/admin/assistance' },
-    { label: t.adminPortal.quickActions.checkBloodReviews, icon: Droplets, to: '/admin/blood-reviews' },
-    { label: t.adminPortal.quickActions.viewAuditLogs, icon: ScrollText, to: '/admin/audit' },
-    { label: t.adminPortal.quickActions.updateSettings, icon: Settings, to: '/admin/settings' },
+    { label: 'Blood Connect Centres', icon: Droplets, to: '/admin/blood-reviews' },
   ];
 
   return (

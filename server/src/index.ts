@@ -25,6 +25,7 @@ import {
   servicesRouter,
 } from './modules/facilities/facilities.routes';
 import { familyRouter } from './modules/family/family.routes';
+import { globalRouter } from './modules/global/global.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
 import { privacyRouter } from './modules/privacy/privacy.routes';
 import { providerRouter } from './modules/provider/provider.routes';
@@ -99,6 +100,7 @@ app.use('/api/consultations', consultsRouter);
 app.use('/api/vault', vaultRouter);
 app.use('/api/privacy', privacyRouter);
 app.use('/api/family', familyRouter);
+app.use('/api/global', globalRouter);
 app.use('/api/blood', bloodRouter);
 app.use('/api/blood-banks', bloodRouter);
 app.use('/api/reviews', reviewsRouter);
@@ -112,6 +114,10 @@ app.use((_req, res) => {
 app.use(errorHandler);
 
 export { app };
+
+process.on('unhandledRejection', (err) => {
+  console.error('[UnhandledRejection]', err instanceof Error ? err.message : err);
+});
 
 if (require.main === module) {
   app.listen(env.PORT, () => {

@@ -23,6 +23,7 @@ export function ProviderHeader({ onOpenMobileMenu }: ProviderHeaderProps) {
     '/provider/catalog': t.providerPortal.nav.catalog,
     '/provider/consults': t.providerPortal.nav.consults,
     '/provider/quotes': t.providerPortal.nav.quotes,
+    '/provider/global': 'Global Cases',
     '/provider/settings': t.providerPortal.nav.settings,
   };
 
@@ -51,7 +52,7 @@ export function ProviderHeader({ onOpenMobileMenu }: ProviderHeaderProps) {
 
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         <NotificationBell />
-        <LanguageToggle variant="dark" />
+        <LanguageToggle variant="teal" />
 
         <div className="relative">
           <button

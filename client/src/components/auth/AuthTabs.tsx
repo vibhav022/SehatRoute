@@ -13,7 +13,7 @@ export function AuthTabs({ active }: AuthTabsProps) {
     <div
       role="tablist"
       aria-label="Authentication mode"
-      className="grid grid-cols-2 gap-1.5 rounded-2xl border border-showcase-border bg-showcase-bgDeep/80 p-1.5"
+      className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#6ff2cd]/20 bg-[#021917]/90 p-1.5"
     >
       <Link
         to="/login"
@@ -21,8 +21,8 @@ export function AuthTabs({ active }: AuthTabsProps) {
         aria-selected={active === 'login'}
         className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-colors ${
           active === 'login'
-            ? 'bg-showcase-accentSoft border border-showcase-borderStrong text-showcase-accent'
-            : 'text-showcase-textSecondary hover:text-showcase-textPrimary border border-transparent'
+            ? 'bg-[#6ff2cd] text-[#022a28]'
+            : 'text-[#9dbbb6] hover:text-white border border-transparent'
         }`}
       >
         <UserCheck className="w-4 h-4" aria-hidden="true" />
@@ -35,8 +35,8 @@ export function AuthTabs({ active }: AuthTabsProps) {
         aria-selected={active === 'register'}
         className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-colors ${
           active === 'register'
-            ? 'bg-showcase-accentSoft border border-showcase-borderStrong text-showcase-accent'
-            : 'text-showcase-textSecondary hover:text-showcase-textPrimary border border-transparent'
+            ? 'bg-[#6ff2cd] text-[#022a28]'
+            : 'text-[#9dbbb6] hover:text-white border border-transparent'
         }`}
       >
         <UserPlus className="w-4 h-4" aria-hidden="true" />

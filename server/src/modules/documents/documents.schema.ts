@@ -133,7 +133,16 @@ export const GeminiRxExtractSchema = z
     patientName: NullableTrimmedString,
     doctorName: NullableTrimmedString,
     prescriptionDate: NullableIsoDate,
+    reportedDiagnosis: NullableTrimmedString.optional(),
     prescriptionItems: z.array(PrescriptionItemExtractSchema),
+    summaryEn: NullableTrimmedString.optional(),
+    summaryHi: NullableTrimmedString.optional(),
+    precautionsEn: z.array(z.string().trim().min(3)).max(6).default([]),
+    precautionsHi: z.array(z.string().trim().min(3)).max(6).default([]),
+    dietaryParhezEn: z.array(z.string().trim().min(3)).max(6).default([]),
+    dietaryParhezHi: z.array(z.string().trim().min(3)).max(6).default([]),
+    questionsForDoctorEn: z.array(z.string().trim().min(3)).max(5).default([]),
+    questionsForDoctorHi: z.array(z.string().trim().min(3)).max(5).default([]),
   })
   .strict();
 
@@ -142,9 +151,14 @@ export const GeminiLabExtractSchema = z
     patientName: NullableTrimmedString,
     labName: NullableTrimmedString,
     reportDate: NullableIsoDate,
+    reportedDiagnosis: NullableTrimmedString.optional(),
     labMetrics: z.array(LabMetricExtractSchema),
     summaryEn: NullableTrimmedString,
     summaryHi: NullableTrimmedString,
+    precautionsEn: z.array(z.string().trim().min(3)).max(6).default([]),
+    precautionsHi: z.array(z.string().trim().min(3)).max(6).default([]),
+    dietaryParhezEn: z.array(z.string().trim().min(3)).max(6).default([]),
+    dietaryParhezHi: z.array(z.string().trim().min(3)).max(6).default([]),
     questionsForDoctorEn: z.array(z.string().trim().min(3)).max(5).default([]),
     questionsForDoctorHi: z.array(z.string().trim().min(3)).max(5).default([]),
   })
@@ -183,6 +197,7 @@ export const RX_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
     patientName: { type: ['string', 'null'] },
     doctorName: { type: ['string', 'null'] },
     prescriptionDate: { type: ['string', 'null'] },
+    reportedDiagnosis: { type: ['string', 'null'] },
     prescriptionItems: {
       type: 'array',
       items: {
@@ -203,6 +218,14 @@ export const RX_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
         required: ['id', 'itemType', 'name'],
       },
     },
+    summaryEn: { type: ['string', 'null'] },
+    summaryHi: { type: ['string', 'null'] },
+    precautionsEn: { type: 'array', items: { type: 'string' } },
+    precautionsHi: { type: 'array', items: { type: 'string' } },
+    dietaryParhezEn: { type: 'array', items: { type: 'string' } },
+    dietaryParhezHi: { type: 'array', items: { type: 'string' } },
+    questionsForDoctorEn: { type: 'array', items: { type: 'string' } },
+    questionsForDoctorHi: { type: 'array', items: { type: 'string' } },
   },
   required: ['prescriptionItems'],
 };
@@ -213,6 +236,7 @@ export const LAB_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
     patientName: { type: ['string', 'null'] },
     labName: { type: ['string', 'null'] },
     reportDate: { type: ['string', 'null'] },
+    reportedDiagnosis: { type: ['string', 'null'] },
     labMetrics: {
       type: 'array',
       items: {
@@ -231,6 +255,10 @@ export const LAB_EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
     },
     summaryEn: { type: ['string', 'null'] },
     summaryHi: { type: ['string', 'null'] },
+    precautionsEn: { type: 'array', items: { type: 'string' } },
+    precautionsHi: { type: 'array', items: { type: 'string' } },
+    dietaryParhezEn: { type: 'array', items: { type: 'string' } },
+    dietaryParhezHi: { type: 'array', items: { type: 'string' } },
     questionsForDoctorEn: { type: 'array', items: { type: 'string' } },
     questionsForDoctorHi: { type: 'array', items: { type: 'string' } },
   },

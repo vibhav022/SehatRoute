@@ -25,15 +25,15 @@ export function HealthcareShield({ shieldPathRef }: HealthcareShieldProps) {
           <path
             ref={shieldPathRef}
             d="M44 8L12 20V44C12 64.5 25.8 82.8 44 88C62.2 82.8 76 64.5 76 44V20L44 8Z"
-            fill="rgba(21, 35, 26, 0.72)"
-            stroke="#D5F64A"
+            fill="rgba(3, 33, 31, 0.8)"
+            stroke="#6ff2cd"
             strokeWidth="2"
             strokeLinejoin="round"
             filter="url(#sr-shield-glow)"
           />
           <path
             d="M44 33V57M32 45H56"
-            stroke="#D5F64A"
+            stroke="#6ff2cd"
             strokeWidth="5"
             strokeLinecap="round"
           />

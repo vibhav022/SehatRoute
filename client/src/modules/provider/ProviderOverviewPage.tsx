@@ -6,8 +6,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
-  FileSpreadsheet,
-  Stethoscope,
+  Globe2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -100,28 +99,16 @@ export function ProviderOverviewPage() {
 
   const operationalActions = [
     {
-      title: t.providerPortal.actions.catalogTitle,
-      desc: t.providerPortal.actions.catalogDesc,
-      icon: ClipboardList,
-      to: '/provider/catalog',
-    },
-    {
       title: t.providerPortal.actions.profileTitle,
       desc: t.providerPortal.actions.profileDesc,
       icon: Building,
       to: '/provider/profile',
     },
     {
-      title: t.providerPortal.actions.consultsTitle,
-      desc: t.providerPortal.actions.consultsDesc,
-      icon: Stethoscope,
-      to: '/provider/consults',
-    },
-    {
-      title: t.providerPortal.actions.quotesTitle,
-      desc: t.providerPortal.actions.quotesDesc,
-      icon: FileSpreadsheet,
-      to: '/provider/quotes',
+      title: 'Global Cases',
+      desc: 'Review international patient enquiries assigned to your hospital and submit proposals.',
+      icon: Globe2,
+      to: '/provider/global',
     },
   ];
 

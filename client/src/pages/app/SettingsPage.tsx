@@ -57,7 +57,7 @@ export function SettingsPage() {
             </p>
           </div>
           <div>
-            <LanguageToggle variant="dark" />
+            <LanguageToggle variant="teal" />
           </div>
         </div>
 

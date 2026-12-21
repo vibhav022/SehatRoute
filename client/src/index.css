@@ -77,212 +77,269 @@
 
 /* Scoped Phase 3 Patient Portal Theme (#0B140E / #15231A / #B9D66B) */
 .sr-portal-theme {
-  background-color: #0B140E;
-  color: #F0F3EB;
+  background-color: #021917;
+  color: #E9FBF6;
 }
 
 .sr-portal-theme .bg-white {
-  background-color: #15231A !important;
-  color: #F0F3EB;
+  background-color: #052320 !important;
+  color: #E9FBF6;
 }
 
 .sr-portal-theme .bg-canvas,
-.sr-portal-theme .bg-slate-50,
-.sr-portal-theme .bg-slate-100 {
-  background-color: #1A2B20 !important;
+.sr-portal-theme [class*='bg-slate-50'],
+.sr-portal-theme [class*='bg-slate-100'] {
+  background-color: #031c1a !important;
+}
+
+.sr-portal-theme [class*='bg-blue-50'],
+.sr-portal-theme [class*='bg-emerald-50'],
+.sr-portal-theme [class*='bg-teal-50'] {
+  background-color: #062b27 !important;
+}
+
+.sr-portal-theme [class*='bg-amber-50'] {
+  background-color: rgba(255, 180, 84, 0.12) !important;
+}
+
+.sr-portal-theme [class*='bg-red-50'],
+.sr-portal-theme [class*='bg-rose-50'] {
+  background-color: rgba(229, 72, 77, 0.14) !important;
 }
 
 .sr-portal-theme .border-slate-200,
 .sr-portal-theme .border-slate-100,
-.sr-portal-theme .border-slate-300 {
-  border-color: #304232 !important;
+.sr-portal-theme .border-slate-300,
+.sr-portal-theme .border-teal-200,
+.sr-portal-theme .border-teal-500,
+.sr-portal-theme .border-blue-200,
+.sr-portal-theme .border-emerald-200 {
+  border-color: rgba(111, 242, 205, 0.2) !important;
+}
+
+.sr-portal-theme .border-amber-200,
+.sr-portal-theme .border-amber-300 {
+  border-color: rgba(255, 180, 84, 0.35) !important;
+}
+
+.sr-portal-theme .border-red-200,
+.sr-portal-theme .border-rose-200 {
+  border-color: rgba(229, 72, 77, 0.35) !important;
 }
 
 .sr-portal-theme .text-slate-900,
 .sr-portal-theme .text-slate-800 {
-  color: #F0F3EB !important;
+  color: #E9FBF6 !important;
 }
 
 .sr-portal-theme .text-slate-700,
 .sr-portal-theme .text-slate-600 {
-  color: #A7B0A5 !important;
+  color: #9DBBB6 !important;
 }
 
 .sr-portal-theme .text-slate-500,
 .sr-portal-theme .text-slate-400 {
-  color: #7E8B80 !important;
+  color: #7AA8A0 !important;
+}
+
+.sr-portal-theme .text-amber-900,
+.sr-portal-theme .text-amber-800 {
+  color: #FFD498 !important;
+}
+
+.sr-portal-theme .text-red-800,
+.sr-portal-theme .text-red-700,
+.sr-portal-theme .text-rose-800,
+.sr-portal-theme .text-rose-700 {
+  color: #FFB3B6 !important;
+}
+
+.sr-portal-theme .text-blue-900,
+.sr-portal-theme .text-blue-800,
+.sr-portal-theme .text-emerald-800 {
+  color: #CDE7E3 !important;
 }
 
 .sr-portal-theme input:not([type='checkbox']):not([type='radio']),
 .sr-portal-theme select,
 .sr-portal-theme textarea {
-  background-color: #0D1911 !important;
-  color: #F0F3EB !important;
-  border-color: #304232 !important;
+  background-color: #021917 !important;
+  color: #E9FBF6 !important;
+  border-color: rgba(111, 242, 205, 0.25) !important;
 }
 
 .sr-portal-theme input::placeholder,
 .sr-portal-theme textarea::placeholder {
-  color: #7E8B80 !important;
+  color: #7AA8A0 !important;
 }
 
 .sr-portal-theme .bg-teal-600 {
-  background-color: #B9D66B !important;
-  color: #0B140E !important;
-}
-
-.sr-portal-theme .bg-teal-50 {
-  background-color: #203B28 !important;
+  background-color: #6ff2cd !important;
+  color: #022a28 !important;
 }
 
 .sr-portal-theme .text-teal-700,
-.sr-portal-theme .text-teal-800 {
-  color: #B9D66B !important;
+.sr-portal-theme .text-teal-800,
+.sr-portal-theme .text-teal-600 {
+  color: #6ff2cd !important;
 }
 
-.sr-portal-theme .border-teal-200,
-.sr-portal-theme .border-teal-500 {
-  border-color: #304232 !important;
-}
-
-/* Scoped Phase 4 Admin Portal Theme (#0B130E / #162119 / #AFCB76) */
+/* Scoped Admin Portal Theme (Deep Emerald Teal + Electric Mint) */
 .sr-admin-theme {
-  background-color: #0B130E;
-  color: #E9EFE8;
+  background-color: #021917;
+  color: #E9FBF6;
 }
 
 .sr-admin-theme .bg-white {
-  background-color: #162119 !important;
-  color: #E9EFE8;
+  background-color: #052320 !important;
+  color: #E9FBF6;
 }
 
 .sr-admin-theme .bg-canvas,
-.sr-admin-theme .bg-slate-50,
-.sr-admin-theme .bg-slate-100 {
-  background-color: #1A281D !important;
+.sr-admin-theme [class*='bg-slate-50'],
+.sr-admin-theme [class*='bg-slate-100'] {
+  background-color: #031c1a !important;
+}
+
+.sr-admin-theme [class*='bg-blue-50'],
+.sr-admin-theme [class*='bg-emerald-50'],
+.sr-admin-theme [class*='bg-teal-50'] {
+  background-color: #062b27 !important;
+}
+
+.sr-admin-theme [class*='bg-amber-50'] {
+  background-color: rgba(255, 180, 84, 0.12) !important;
+}
+
+.sr-admin-theme [class*='bg-red-50'],
+.sr-admin-theme [class*='bg-rose-50'] {
+  background-color: rgba(229, 72, 77, 0.14) !important;
 }
 
 .sr-admin-theme .border-slate-200,
 .sr-admin-theme .border-slate-100,
-.sr-admin-theme .border-slate-300 {
-  border-color: #2B3A2E !important;
+.sr-admin-theme .border-slate-300,
+.sr-admin-theme .border-teal-200,
+.sr-admin-theme .border-teal-500 {
+  border-color: rgba(111, 242, 205, 0.2) !important;
 }
 
 .sr-admin-theme .text-slate-900,
 .sr-admin-theme .text-slate-800 {
-  color: #E9EFE8 !important;
+  color: #E9FBF6 !important;
 }
 
 .sr-admin-theme .text-slate-700,
 .sr-admin-theme .text-slate-600 {
-  color: #9BA99C !important;
+  color: #9DBBB6 !important;
 }
 
 .sr-admin-theme .text-slate-500,
 .sr-admin-theme .text-slate-400 {
-  color: #7C897D !important;
+  color: #7AA8A0 !important;
 }
 
 .sr-admin-theme input:not([type='checkbox']):not([type='radio']),
 .sr-admin-theme select,
 .sr-admin-theme textarea {
-  background-color: #101A13 !important;
-  color: #E9EFE8 !important;
-  border-color: #2B3A2E !important;
+  background-color: #021917 !important;
+  color: #E9FBF6 !important;
+  border-color: rgba(111, 242, 205, 0.25) !important;
 }
 
 .sr-admin-theme input::placeholder,
 .sr-admin-theme textarea::placeholder {
-  color: #7C897D !important;
+  color: #7AA8A0 !important;
 }
 
 .sr-admin-theme .bg-teal-600 {
-  background-color: #AFCB76 !important;
-  color: #0B130E !important;
-}
-
-.sr-admin-theme .bg-teal-50 {
-  background-color: #1A281D !important;
+  background-color: #6ff2cd !important;
+  color: #022a28 !important;
 }
 
 .sr-admin-theme .text-teal-700,
-.sr-admin-theme .text-teal-800 {
-  color: #AFCB76 !important;
-}
-
-.sr-admin-theme .border-teal-200,
-.sr-admin-theme .border-teal-500 {
-  border-color: #2B3A2E !important;
+.sr-admin-theme .text-teal-800,
+.sr-admin-theme .text-teal-600 {
+  color: #6ff2cd !important;
 }
 
 /* Scoped Phase 5 Provider Portal Theme */
 .sr-provider-theme {
-  background-color: #0B140E;
-  color: #F0F3EB;
+  background-color: #021917;
+  color: #E9FBF6;
 }
 
 .sr-provider-theme .bg-white {
-  background-color: #15231A !important;
-  color: #F0F3EB;
+  background-color: #052320 !important;
+  color: #E9FBF6;
 }
 
 .sr-provider-theme .bg-canvas,
-.sr-provider-theme .bg-slate-50,
-.sr-provider-theme .bg-slate-100 {
-  background-color: #1A2B20 !important;
+.sr-provider-theme [class*='bg-slate-50'],
+.sr-provider-theme [class*='bg-slate-100'] {
+  background-color: #031c1a !important;
+}
+
+.sr-provider-theme [class*='bg-blue-50'],
+.sr-provider-theme [class*='bg-emerald-50'],
+.sr-provider-theme [class*='bg-teal-50'] {
+  background-color: #062b27 !important;
+}
+
+.sr-provider-theme [class*='bg-amber-50'] {
+  background-color: rgba(255, 180, 84, 0.12) !important;
+}
+
+.sr-provider-theme [class*='bg-red-50'],
+.sr-provider-theme [class*='bg-rose-50'] {
+  background-color: rgba(229, 72, 77, 0.14) !important;
 }
 
 .sr-provider-theme .border-slate-200,
 .sr-provider-theme .border-slate-100,
-.sr-provider-theme .border-slate-300 {
-  border-color: #304232 !important;
+.sr-provider-theme .border-slate-300,
+.sr-provider-theme .border-teal-200,
+.sr-provider-theme .border-teal-500 {
+  border-color: rgba(111, 242, 205, 0.2) !important;
 }
 
 .sr-provider-theme .text-slate-900,
 .sr-provider-theme .text-slate-800 {
-  color: #F0F3EB !important;
+  color: #E9FBF6 !important;
 }
 
 .sr-provider-theme .text-slate-700,
 .sr-provider-theme .text-slate-600 {
-  color: #A7B0A5 !important;
+  color: #9DBBB6 !important;
 }
 
 .sr-provider-theme .text-slate-500,
 .sr-provider-theme .text-slate-400 {
-  color: #7E8B80 !important;
+  color: #7AA8A0 !important;
 }
 
 .sr-provider-theme input:not([type='checkbox']):not([type='radio']),
 .sr-provider-theme select,
 .sr-provider-theme textarea {
-  background-color: #0D1911 !important;
-  color: #F0F3EB !important;
-  border-color: #304232 !important;
+  background-color: #021917 !important;
+  color: #E9FBF6 !important;
+  border-color: rgba(111, 242, 205, 0.25) !important;
 }
 
 .sr-provider-theme input::placeholder,
 .sr-provider-theme textarea::placeholder {
-  color: #7E8B80 !important;
+  color: #7AA8A0 !important;
 }
 
 .sr-provider-theme .bg-teal-600 {
-  background-color: #B9D66B !important;
-  color: #0B140E !important;
-}
-
-.sr-provider-theme .bg-teal-50 {
-  background-color: #203B28 !important;
+  background-color: #6ff2cd !important;
+  color: #022a28 !important;
 }
 
 .sr-provider-theme .text-teal-700,
-.sr-provider-theme .text-teal-800 {
-  color: #B9D66B !important;
-}
-
-.sr-provider-theme .border-teal-200,
-.sr-provider-theme .border-teal-500 {
-  border-color: #304232 !important;
+.sr-provider-theme .text-teal-800,
+.sr-provider-theme .text-teal-600 {
+  color: #6ff2cd !important;
 }
 
 

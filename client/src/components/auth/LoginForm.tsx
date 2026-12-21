@@ -63,10 +63,10 @@ export function LoginForm() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight text-showcase-textPrimary">
+        <h2 className="text-2xl font-bold tracking-tight text-white">
           {t.auth.loginTitle}
         </h2>
-        <p className="mt-1 text-xs sm:text-sm text-showcase-textSecondary">
+        <p className="mt-1 text-xs sm:text-sm text-[#9dbbb6]">
           {t.auth.loginSubtitle}
         </p>
       </div>
@@ -82,12 +82,12 @@ export function LoginForm() {
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="sr-login-email" className="block text-xs font-medium text-showcase-textSecondary">
+          <label htmlFor="sr-login-email" className="block text-xs font-medium text-[#cde7e3]">
             {t.auth.emailLabel}
           </label>
           <div className="relative flex items-center">
             <Mail
-              className="pointer-events-none absolute left-3.5 w-4 h-4 text-showcase-textMuted"
+              className="pointer-events-none absolute left-3.5 w-4 h-4 text-[#7aa8a0]"
               aria-hidden="true"
             />
             <input
@@ -98,7 +98,7 @@ export function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t.auth.emailPlaceholder}
-              className="w-full rounded-xl border border-showcase-border bg-showcase-bgDeep/80 pl-10 pr-3.5 py-2.5 text-sm text-showcase-textPrimary placeholder:text-showcase-textMuted focus:border-showcase-accent focus:outline-none focus:ring-1 focus:ring-showcase-accent/40"
+              className="w-full rounded-xl border border-[#6ff2cd]/25 bg-[#021917]/90 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-[#7aa8a0] focus:border-[#6ff2cd] focus:outline-none focus:ring-1 focus:ring-[#6ff2cd]/40"
             />
           </div>
         </div>
@@ -115,7 +115,7 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-showcase-accent to-[#c6ef3e] py-3 px-6 text-sm font-semibold text-showcase-bgDeep shadow-glow hover:brightness-95 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-showcase-accent"
+          className="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#6ff2cd] py-3 px-6 text-sm font-semibold text-[#022a28] shadow-[0_0_24px_rgba(111,242,205,0.28)] hover:brightness-95 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6ff2cd]"
         >
           {submitting ? (
             <>
@@ -131,17 +131,17 @@ export function LoginForm() {
         </button>
       </form>
 
-      <p className="text-center text-xs text-showcase-textSecondary pt-1">
+      <p className="text-center text-xs text-[#9dbbb6] pt-1">
         {t.auth.noAccountPrompt}{' '}
-        <Link to="/register" className="font-semibold text-showcase-accent hover:underline">
+        <Link to="/register" className="font-semibold text-[#6ff2cd] hover:underline">
           {t.auth.registerLink}
         </Link>
       </p>
 
       {/* Development-only Demo Quick-Fill (never included in production builds) */}
       {import.meta.env.DEV && (
-        <div className="rounded-2xl border border-showcase-border bg-showcase-bgDeep/60 p-3.5 space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-showcase-textMuted">
+        <div className="rounded-2xl border border-[#6ff2cd]/20 bg-[#021917]/75 p-3.5 space-y-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7aa8a0]">
             Dev Demo Accounts (Click to Fill)
           </p>
           <div className="grid grid-cols-3 gap-2">
@@ -153,7 +153,7 @@ export function LoginForm() {
                   setEmail(hint.email);
                   setPassword(hint.pass);
                 }}
-                className="rounded-lg border border-showcase-border bg-showcase-card/80 px-2.5 py-1.5 text-[11px] font-medium text-showcase-textSecondary hover:border-showcase-borderStrong hover:text-showcase-accent"
+                className="rounded-lg border border-[#6ff2cd]/25 bg-[#062d2a] px-2.5 py-1.5 text-[11px] font-medium text-[#cde7e3] hover:border-[#6ff2cd] hover:text-[#6ff2cd] transition-colors"
               >
                 {hint.label}
               </button>

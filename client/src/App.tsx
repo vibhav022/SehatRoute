@@ -16,6 +16,7 @@ import { AdminOverviewPage } from './modules/admin/AdminOverviewPage';
 import { AdminPricesPage } from './modules/admin/AdminPricesPage';
 import { AdminSettingsPage } from './modules/admin/AdminSettingsPage';
 import { AssistancePage } from './modules/assistance/AssistancePage';
+import { ReportAnalyzerPage } from './modules/analyzer/ReportAnalyzerPage';
 import { BloodConnectPage } from './modules/blood/BloodConnectPage';
 import { DoctorConnectPage } from './modules/consults/DoctorConnectPage';
 import { CopilotPage } from './modules/copilot/CopilotPage';
@@ -24,6 +25,10 @@ import { DiscoverPage } from './modules/discovery/DiscoverPage';
 import { ProviderProfilePage as PatientProviderDetailPage } from './modules/discovery/ProviderProfilePage';
 import { DocumentsPage } from './modules/documents/DocumentsPage';
 import { FamilyCarePage } from './modules/family/FamilyCarePage';
+import { GlobalAdminPage } from './modules/global/GlobalAdminPage';
+import { GlobalPatientPage } from './modules/global/GlobalPatientPage';
+import { GlobalProviderPage } from './modules/global/GlobalProviderPage';
+import { GlobalPublicPage } from './modules/global/GlobalPublicPage';
 import { PrivacyConsentPage } from './modules/privacy/PrivacyConsentPage';
 import { ProviderCatalogPage } from './modules/provider/ProviderCatalogPage';
 import { ProviderConsultsPage } from './modules/provider/ProviderConsultsPage';
@@ -50,6 +55,7 @@ export function App() {
                 {/* Public Routes */}
                 <Route element={<PublicLayout />}>
                   <Route path="/" element={<LandingPage />} />
+                  <Route path="/global" element={<GlobalPublicPage />} />
                   <Route path="/privacy-consent" element={<PrivacyConsentPage />} />
                 </Route>
 
@@ -68,6 +74,8 @@ export function App() {
                   <Route path="costs" element={<CostsPage />} />
                   <Route path="documents" element={<DocumentsPage />} />
                   <Route path="assistance" element={<AssistancePage />} />
+                  <Route path="report-analyzer" element={<ReportAnalyzerPage />} />
+                  <Route path="global" element={<GlobalPatientPage />} />
                   <Route path="consults" element={<DoctorConnectPage />} />
                   <Route path="vault" element={<MedicalVaultPage />} />
                   <Route path="family" element={<FamilyCarePage />} />
@@ -89,6 +97,7 @@ export function App() {
                   <Route path="catalog" element={<ProviderCatalogPage />} />
                   <Route path="consults" element={<ProviderConsultsPage />} />
                   <Route path="quotes" element={<ProviderQuotesPage />} />
+                  <Route path="global" element={<GlobalProviderPage />} />
                   <Route path="settings" element={<ProviderSettingsPage />} />
                 </Route>
 
@@ -106,6 +115,7 @@ export function App() {
                   <Route path="prices" element={<AdminPricesPage />} />
                   <Route path="assistance" element={<AdminAssistancePage />} />
                   <Route path="blood-reviews" element={<AdminBloodReviewsPage />} />
+                  <Route path="global" element={<GlobalAdminPage />} />
                   <Route path="audit" element={<AdminAuditPage />} />
                   <Route path="settings" element={<AdminSettingsPage />} />
                 </Route>

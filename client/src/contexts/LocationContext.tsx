@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 export type LocationMode = 'gps' | 'manual' | 'skipped';
 export type LocationStatus = 'idle' | 'detecting' | 'granted' | 'denied' | 'manual' | 'skipped';
@@ -35,6 +35,19 @@ function getInitialLocation(): LocationState {
     const saved = sessionStorage.getItem(SESSION_KEY);
     if (saved) {
       const parsed = JSON.parse(saved) as Partial<LocationState>;
+      if (parsed.mode === 'gps' && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+        const areaPart = parsed.area ? `${parsed.area}, ` : '';
+        return {
+          status: 'granted',
+          mode: 'gps',
+          lat: parsed.lat,
+          lng: parsed.lng,
+          city: parsed.city || 'GPS Active',
+          area: parsed.area,
+          pincode: parsed.pincode,
+          label: parsed.label || `${areaPart}${parsed.city || 'GPS Active'}`,
+        };
+      }
       if (parsed.city) {
         const areaPart = parsed.area ? `${parsed.area}, ` : '';
         return {
@@ -70,7 +83,7 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<LocationState>(getInitialLocation);
   const [gpsError, setGpsError] = useState<string | null>(null);
 
-  const requestBrowserLocation = () => {
+  const requestBrowserLocation = useCallback(() => {
     if (!('geolocation' in navigator)) {
       setGpsError('Geolocation is not supported in this browser. Enter city or PIN manually.');
       setState((prev) => ({ ...prev, status: 'denied' }));
@@ -82,24 +95,71 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const fallbackLabel = `GPS (${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+
         setState({
           status: 'granted',
           mode: 'gps',
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
+          lat,
+          lng,
           city: 'GPS Active',
-          area: `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`,
+          area: `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
           pincode: undefined,
-          label: `GPS (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`,
+          label: fallbackLabel,
         });
+
+        fetch(`/api/facilities/reverse-geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((rev: { ok?: boolean; city?: string | null; area?: string | null; pincode?: string | null } | null) => {
+            const resolvedCity = rev?.city || 'GPS Active';
+            const resolvedArea = rev?.area || undefined;
+            const resolvedPin = rev?.pincode || undefined;
+            const resolvedLabel = rev?.ok
+              ? [resolvedArea, resolvedCity].filter(Boolean).join(', ')
+              : fallbackLabel;
+
+            const next: LocationState = {
+              status: 'granted',
+              mode: 'gps',
+              lat,
+              lng,
+              city: resolvedCity,
+              area: resolvedArea,
+              pincode: resolvedPin,
+              label: resolvedLabel,
+            };
+            setState(next);
+            try {
+              sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+            } catch {
+              // ignore
+            }
+          })
+          .catch(() => undefined);
       },
       (err) => {
         setGpsError(err.message || 'Location permission denied. Use manual city/PIN fallback.');
         setState((prev) => ({ ...prev, status: 'denied' }));
       },
-      { timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
-  };
+  }, []);
+
+  useEffect(() => {
+    if (state.status !== 'idle' || !('geolocation' in navigator)) return;
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((perm) => {
+          if (perm.state === 'granted') {
+            requestBrowserLocation();
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [state.status, requestBrowserLocation]);
 
   const setManualLocation = (input: ManualLocationInput) => {
     setGpsError(null);

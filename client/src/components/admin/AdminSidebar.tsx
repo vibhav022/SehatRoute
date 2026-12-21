@@ -3,10 +3,7 @@ import {
   BadgeCheck,
   Droplets,
   HandHeart,
-  IndianRupee,
   LayoutDashboard,
-  ScrollText,
-  Settings,
   ShieldCheck,
 } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
@@ -19,11 +16,8 @@ export function AdminSidebar() {
   const navItems = [
     { to: '/admin', label: t.adminPortal.nav.dashboard, icon: LayoutDashboard, end: true },
     { to: '/admin/facilities', label: t.adminPortal.nav.facilities, icon: BadgeCheck, end: false },
-    { to: '/admin/prices', label: t.adminPortal.nav.prices, icon: IndianRupee, end: false },
     { to: '/admin/assistance', label: t.adminPortal.nav.assistance, icon: HandHeart, end: false },
-    { to: '/admin/blood-reviews', label: t.adminPortal.nav.bloodReviews, icon: Droplets, end: false },
-    { to: '/admin/audit', label: t.adminPortal.nav.auditLogs, icon: ScrollText, end: false },
-    { to: '/admin/settings', label: t.adminPortal.nav.settings, icon: Settings, end: false },
+    { to: '/admin/blood-reviews', label: 'Blood Connect Centres', icon: Droplets, end: false },
   ];
 
   return (

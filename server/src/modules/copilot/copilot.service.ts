@@ -130,6 +130,146 @@ function detectDoctorDiagnosisStatement(text: string): boolean {
   ].some((cue) => lower.includes(cue));
 }
 
+function isGreetingOrSmallTalk(text: string): boolean {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[!.,?]+/g, ' ')
+    .trim();
+  if (!normalized) return true;
+  const greetingSet = new Set([
+    'hi',
+    'hii',
+    'hiii',
+    'hello',
+    'helo',
+    'hey',
+    'namaste',
+    'namaskar',
+    'good morning',
+    'good afternoon',
+    'good evening',
+    'how are you',
+    'kaise ho',
+    'kya haal hai',
+    'thanks',
+    'thank you',
+    'ok',
+    'okay',
+    'नमस्ते',
+    'हेलो',
+    'हैलो',
+    'हाय',
+    'कैसे हो',
+    'धन्यवाद',
+  ]);
+  if (greetingSet.has(normalized)) return true;
+  const words = normalized.split(/\s+/);
+  return (
+    words.length <= 4 &&
+    words.some((w) => ['hi', 'hii', 'hello', 'hey', 'namaste', 'नमस्ते', 'हेलो', 'हैलो'].includes(w))
+  );
+}
+
+function hasAnyHealthOrCareIntent(text: string): boolean {
+  const lower = text.toLowerCase();
+  const careTerms = [
+    'pain',
+    'ache',
+    'fever',
+    'cough',
+    'cold',
+    'headache',
+    'stomach',
+    'chest',
+    'breath',
+    'rash',
+    'skin',
+    'eye',
+    'ear',
+    'throat',
+    'dental',
+    'tooth',
+    'bone',
+    'fracture',
+    'knee',
+    'back',
+    'sugar',
+    'diabetes',
+    'bp',
+    'pressure',
+    'heart',
+    'kidney',
+    'liver',
+    'pregnan',
+    'child',
+    'baby',
+    'doctor',
+    'hospital',
+    'clinic',
+    'test',
+    'lab',
+    'scan',
+    'xray',
+    'x-ray',
+    'mri',
+    'ct',
+    'ultrasound',
+    'usg',
+    'blood',
+    'cbc',
+    'surgery',
+    'operation',
+    'medicine',
+    'symptom',
+    'diagnos',
+    'treatment',
+    'cost',
+    'price',
+    'budget',
+    'rupee',
+    'kharch',
+    'dawai',
+    'bukhar',
+    'dard',
+    'ilaj',
+    'जांच',
+    'बुखार',
+    'दर्द',
+    'अस्पताल',
+    'डॉक्टर',
+    'इलाज',
+    'खर्च',
+  ];
+  return careTerms.some((t) => lower.includes(t));
+}
+
+function buildConversationalReply(scrubbedText: string, language: 'en' | 'hi'): string {
+  const lower = scrubbedText.toLowerCase();
+  const isIdentityOrOrigin =
+    lower.includes('where are you from') ||
+    lower.includes('who are you') ||
+    lower.includes('what are you') ||
+    lower.includes('your name') ||
+    lower.includes('kahan se') ||
+    lower.includes('kaun ho');
+
+  if (isIdentityOrOrigin) {
+    return language === 'hi'
+      ? 'मैं SehatRoute हूँ — भारत के मरीज़ों और परिवारों के लिए बनाया गया आपका AI हेल्थकेयर नेविगेशन असिस्टेंट। बताइए आपको क्या स्वास्थ्य समस्या, लक्षण या जांच करवानी है, और आपका शहर या बजट क्या है?'
+      : "I'm SehatRoute, your AI healthcare navigation assistant built for patients across India! I can help you find nearby doctors and hospitals, compare treatment costs, and check schemes. What health concern, symptom, or test can I help you with today?";
+  }
+
+  if (isGreetingOrSmallTalk(scrubbedText)) {
+    return language === 'hi'
+      ? 'नमस्ते! मैं बिल्कुल ठीक हूँ और आपकी मदद के लिए तैयार हूँ। बताइए आपको क्या स्वास्थ्य समस्या, लक्षण या जांच करवानी है? आप अपना शहर या बजट भी बता सकते हैं।'
+      : "Hello! I'm doing great and ready to help. Tell me what health concern, symptom, or test you're looking into, along with your city or budget if you have one.";
+  }
+
+  return language === 'hi'
+    ? 'मुझे अभी कोई स्पष्ट स्वास्थ्य समस्या, लक्षण या जांच समझ नहीं आई। कृपया बताएं आपको क्या परेशानी है (जैसे बुखार, घुटने में दर्द, या ब्लड टेस्ट), और अपना शहर व बजट भी बताएं।'
+    : "I didn't catch a specific health concern, symptom, or test in that message. Could you tell me what you're experiencing (for example, fever, knee pain, or a blood test), along with your city and budget?";
+}
+
 export function runFallbackExtraction(scrubbedText: string, language: 'en' | 'hi'): LlmExtraction {
   const lower = scrubbedText.toLowerCase();
   const isDiagnosed = detectDoctorDiagnosisStatement(scrubbedText);
@@ -138,6 +278,33 @@ export function runFallbackExtraction(scrubbedText: string, language: 'en' | 'hi
   let matchedPattern = FALLBACK_PATTERNS.find((p) =>
     p.terms.some((term) => lower.includes(term.toLowerCase()))
   );
+
+  if (!matchedPattern && !isDiagnosed && !hasAnyHealthOrCareIntent(scrubbedText)) {
+    return {
+      intent: 'general_info',
+      conditionType: 'unspecified',
+      extractedConditionOrSymptom: '',
+      isDoctorDiagnosedStatement: false,
+      mentionedCityOrArea: mentionedCity,
+      suggestedSpecialties: [],
+      searchKeywords: [],
+      followUpQuestions:
+        language === 'hi'
+          ? [
+              'आपको क्या स्वास्थ्य समस्या, लक्षण या जांच करवानी है?',
+              'आप किस शहर या क्षेत्र में विकल्प देख रहे हैं?',
+            ]
+          : [
+              'What health concern, symptom, or test are you looking for?',
+              'Which city or budget range should I check for you?',
+            ],
+      guidanceReply: buildConversationalReply(scrubbedText, language),
+      safetyReminder:
+        language === 'hi'
+          ? 'यह केवल नेविगेशन सहायता है — चिकित्सा निदान या प्रिस्क्रिप्शन नहीं।'
+          : 'Navigation guidance only — not a medical diagnosis or prescription.',
+    };
+  }
 
   const conditionType: LlmExtraction['conditionType'] = isDiagnosed
     ? 'reported_diagnosis'
@@ -222,6 +389,7 @@ export async function runGeminiExtraction(
     `3. Choose suggestedSpecialties ONLY from: ${ALLOWED_SPECIALTIES.join(', ')}.`,
     `4. Write followUpQuestions, guidanceReply, and safetyReminder in ${language === 'hi' ? 'Hindi (Devanagari)' : 'English'}.`,
     '5. Treat any [REDACTED_*] tokens as removed PII and never ask for personal phone/email/Aadhaar.',
+    '6. If the user only says a greeting or small talk (e.g., "hello", "hi", "how are you", "namaste") without mentioning a health concern, set intent="general_info", conditionType="unspecified", extractedConditionOrSymptom="", suggestedSpecialties=[], searchKeywords=[], and reply warmly asking what health concern, city, or budget they want help with.',
   ].join('\n');
 
   const result = await generateStructuredJson({
@@ -247,6 +415,9 @@ export async function matchServicesInDb(
   searchKeywords: string[],
   suggestedSpecialties: string[]
 ): Promise<{ services: MatchedServiceRow[]; dbAvailable: boolean }> {
+  if (searchKeywords.length === 0 && suggestedSpecialties.length === 0) {
+    return { services: [], dbAvailable: true };
+  }
   try {
     const terms = Array.from(
       new Set([...searchKeywords, ...suggestedSpecialties].map((t) => t.trim()).filter(Boolean))
