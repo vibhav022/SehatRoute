@@ -519,6 +519,44 @@ export const en = {
       citiesEmpty: 'No city directory statistics available.',
     },
   },
+  providerPortal: {
+    nav: {
+      dashboard: 'Dashboard',
+      profile: 'Facility Profile',
+      catalog: 'Services & Pricing',
+      consults: 'Consultations',
+      quotes: 'Quotations',
+      settings: 'Settings',
+    },
+    trustCard: {
+      title: 'Verified Provider Operations.',
+      cta: 'Privacy & Consent',
+    },
+    welcome: {
+      prefix: 'Welcome back,',
+      subtitle: 'Manage your facility profile, service pricing, consultations, and patient quotes.',
+    },
+    kpis: {
+      services: 'Active Services',
+      approvedPrices: 'Approved Prices',
+      pendingPrices: 'Pending Admin Approval',
+      outdatedPrices: 'Outdated Prices',
+    },
+    actions: {
+      catalogTitle: 'Manage Services & Submit Prices',
+      catalogDesc: 'Add procedures, set min/expected/max INR ranges, and submit for admin verification.',
+      profileTitle: 'Update Facility Profile',
+      profileDesc: 'Maintain address, accreditation, emergency 24x7, and doctor roster details.',
+      consultsTitle: 'Patient Consultations',
+      consultsDesc: 'Manage appointment slots and review consultation requests.',
+      quotesTitle: 'Quotation Requests',
+      quotesDesc: 'Respond to patient estimate requests with transparent inclusions.',
+    },
+    settings: {
+      title: 'Provider Account & Settings',
+      subtitle: 'Review your provider identity, language preference, and privacy controls.',
+    },
+  },
 };
 
 export type TranslationDict = typeof en;

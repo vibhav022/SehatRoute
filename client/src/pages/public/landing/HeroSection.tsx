@@ -1,6 +1,5 @@
-import { ArrowRight, AudioLines, Mic } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Mic } from 'lucide-react';
+import { useRef } from 'react';
 import {
   EASE_SMOOTH,
   gsap,
@@ -11,14 +10,10 @@ import {
 import { ShowcaseButton } from '../../../components/showcase';
 import { useI18n } from '../../../i18n/I18nContext';
 
-const QUICK_CHIP_ROUTES = ['/app/discover', '/app/costs', '/app/consults', '/app/assistance'];
-
 export function HeroSection() {
   const { t } = useI18n();
-  const navigate = useNavigate();
   const { scrollTo } = useSmoothScroll();
   const heroRef = useRef<HTMLElement>(null);
-  const [promptInput, setPromptInput] = useState('');
 
   useGSAP(
     () => {
@@ -71,27 +66,6 @@ export function HeroSection() {
                 clearProps: 'transform,opacity',
               },
               '-=0.3'
-            )
-            .from(
-              '.sr-hero-voice',
-              {
-                y: 14,
-                opacity: 0,
-                duration: 0.45,
-                clearProps: 'transform,opacity',
-              },
-              '-=0.25'
-            )
-            .from(
-              '.sr-hero-chip',
-              {
-                y: 10,
-                opacity: 0,
-                duration: 0.35,
-                stagger: 0.05,
-                clearProps: 'transform,opacity',
-              },
-              '-=0.22'
             );
 
           if (!isMobile) {
@@ -145,12 +119,6 @@ export function HeroSection() {
     },
     { scope: heroRef }
   );
-
-  const handlePromptSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = promptInput.trim();
-    navigate(q ? `/app?q=${encodeURIComponent(q)}` : '/app');
-  };
 
   return (
     <section
@@ -218,44 +186,6 @@ export function HeroSection() {
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </ShowcaseButton>
             </span>
-          </div>
-
-          {/* Voice / Text Prompt Bar + Quick Chips */}
-          <div className="space-y-3 pt-2 max-w-xl">
-            <form
-              onSubmit={handlePromptSubmit}
-              className="sr-hero-voice flex items-center gap-2.5 rounded-full border border-showcase-borderStrong bg-showcase-card/85 pl-5 pr-2 py-2 backdrop-blur-md shadow-glass"
-            >
-              <AudioLines className="w-5 h-5 text-showcase-accent shrink-0" aria-hidden="true" />
-              <input
-                type="text"
-                value={promptInput}
-                onChange={(e) => setPromptInput(e.target.value)}
-                placeholder={t.landing.voicePromptPlaceholder}
-                aria-label={t.landing.voicePromptPlaceholder}
-                className="w-full bg-transparent text-sm sm:text-base text-showcase-textPrimary placeholder:text-showcase-textMuted focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Open Care Copilot"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-showcase-accent text-showcase-bgDeep shadow-glow hover:bg-[#c8ea3c]"
-              >
-                <Mic className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </form>
-
-            <div className="flex flex-wrap gap-2">
-              {t.landing.voiceChips.map((chip, idx) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => navigate(QUICK_CHIP_ROUTES[idx] ?? '/app')}
-                  className="sr-hero-chip rounded-full border border-showcase-border bg-showcase-card/75 px-3 py-1.5 text-xs font-medium text-showcase-textSecondary hover:border-showcase-borderStrong hover:text-showcase-textPrimary"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       </div>

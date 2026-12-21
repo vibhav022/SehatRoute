@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { refreshScrollTriggerSafe } from '../../animations';
 import {
   BenefitGrid,
+  FAQSection,
   FinalCTASection,
   GuidanceAndCareBento,
   HeroSection,
@@ -26,6 +27,7 @@ export function LandingPage() {
       <GuidanceAndCareBento />
       <MobileAndPrivacyBento />
       <TrustSection />
+      <FAQSection />
       <FinalCTASection />
     </div>
   );

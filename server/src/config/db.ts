@@ -1,11 +1,24 @@
 import { Pool } from 'pg';
 import { env } from './env';
 
+function shouldUseSsl(connectionString: string): boolean {
+  if (process.env.DB_SSL === 'false') return false;
+  if (process.env.DB_SSL === 'true') return true;
+  if (connectionString.includes('sslmode=require')) return true;
+  if (connectionString.includes('supabase.co') || connectionString.includes('supabase.com')) {
+    return true;
+  }
+  return !connectionString.includes('localhost') && !connectionString.includes('127.0.0.1');
+}
+
+const useSsl = shouldUseSsl(env.DATABASE_URL);
+
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
-  connectionTimeoutMillis: 2500,
+  connectionTimeoutMillis: 8000,
   idleTimeoutMillis: 10000,
   max: 10,
+  ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 
 pool.on('error', (err) => {

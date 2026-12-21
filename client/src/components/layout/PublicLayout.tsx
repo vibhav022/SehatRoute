@@ -85,7 +85,7 @@ function PublicLayoutInner({ isDarkShowcase }: { isDarkShowcase: boolean }) {
     { label: t.landing.navFeatures, href: '/#features', hash: '#features' },
     { label: t.landing.navHowItWorks, href: '/#how-it-works', hash: '#how-it-works' },
     { label: t.landing.navAbout, href: '/#about', hash: '#about' },
-    { label: t.landing.navFaq, href: '/#clarity-strip', hash: '#clarity-strip' },
+    { label: t.landing.navFaq, href: '/#faq', hash: '#faq' },
   ];
 
   const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {

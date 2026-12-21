@@ -30,6 +30,7 @@ import { ProviderConsultsPage } from './modules/provider/ProviderConsultsPage';
 import { ProviderOverviewPage } from './modules/provider/ProviderOverviewPage';
 import { ProviderProfilePage } from './modules/provider/ProviderProfilePage';
 import { ProviderQuotesPage } from './modules/provider/ProviderQuotesPage';
+import { ProviderSettingsPage } from './modules/provider/ProviderSettingsPage';
 import { MedicalVaultPage } from './modules/vault/MedicalVaultPage';
 import { AuthLayout } from './layouts/AuthLayout';
 import { DashboardPage } from './pages/app/DashboardPage';
@@ -88,6 +89,7 @@ export function App() {
                   <Route path="catalog" element={<ProviderCatalogPage />} />
                   <Route path="consults" element={<ProviderConsultsPage />} />
                   <Route path="quotes" element={<ProviderQuotesPage />} />
+                  <Route path="settings" element={<ProviderSettingsPage />} />
                 </Route>
 
                 {/* Admin Portal Routes (Protected: admin role) */}

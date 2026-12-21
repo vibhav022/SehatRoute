@@ -34,17 +34,18 @@ export default {
         },
         // Scoped Phase 3 Patient Portal Tokens (Muted Forest Green)
         portal: {
-          bg: '#08110C',
-          sidebar: '#0A1510',
-          card: '#111D15',
-          cardElevated: '#142119',
-          surface: '#17261B',
+          bg: '#0B140E',
+          sidebar: '#0D1911',
+          content: '#0F1B13',
+          card: '#15231A',
+          cardElevated: '#1A2B20',
+          surface: '#203B28',
           lime: '#B9D66B',
           green: '#8FBF78',
-          textPrimary: '#F0F2E9',
+          textPrimary: '#F0F3EB',
           textSecondary: '#A7B0A5',
-          textMuted: '#7E897F',
-          border: '#29392D',
+          textMuted: '#7E8B80',
+          border: '#304232',
         },
         // Scoped Phase 4 Admin Portal Tokens (Enterprise Forest Green)
         admin: {

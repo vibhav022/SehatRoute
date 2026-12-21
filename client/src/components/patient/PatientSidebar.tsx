@@ -53,9 +53,9 @@ export function PatientSidebar() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-portal-surface text-portal-textPrimary border border-portal-border'
+                      ? 'bg-[#203B28] text-portal-textPrimary border border-[rgba(185,214,107,0.22)]'
                       : 'text-portal-textSecondary hover:bg-portal-card/70 hover:text-portal-textPrimary border border-transparent'
                   }`
                 }
